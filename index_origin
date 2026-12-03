@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>가챠회사 사장님</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#151b2e; --panel2:#1c243b; --line:#2a3553;
+    --text:#f3f5fb; --muted:#aeb8cf; --good:#4ade80; --bad:#fb7185;
+    --warn:#fbbf24; --accent:#8b5cf6; --cyan:#22d3ee;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    background:radial-gradient(circle at top,#18213e 0,#0b1020 42%);
+    color:var(--text); min-height:100vh;
+  }
+  button,input{font:inherit}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px}
+  .title{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:14px}
+  h1{margin:0;font-size:clamp(28px,5vw,48px);letter-spacing:-1.5px}
+  .subtitle{color:var(--muted);margin-top:6px;font-size:14px}
+  .goalBox{background:#0f172a;border:1px solid var(--line);padding:12px 14px;border-radius:14px;min-width:270px}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:14px}
+  .panel{background:linear-gradient(180deg,var(--panel),#11182a);border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.22)}
+  .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:12px}
+  .kpi .label{color:var(--muted);font-size:12px}
+  .kpi .value{font-weight:800;font-size:20px;margin-top:5px}
+  .kpi small{color:var(--muted)}
+  .progress{height:10px;border-radius:999px;background:#0d1425;overflow:hidden;border:1px solid var(--line);margin-top:8px}
+  .progress > div{height:100%;background:linear-gradient(90deg,var(--accent),var(--cyan));width:0%}
+  .sectionTitle{font-weight:800;font-size:18px;margin:0 0 10px}
+  .sliderRow{display:grid;grid-template-columns:1fr 140px;gap:14px;align-items:center}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .ssrBadge{background:#0d1425;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center;font-weight:900;font-size:24px}
+  .forecast{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .mini{background:#0f172a;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .mini b{display:block;margin-bottom:3px}
+  .good{color:var(--good)} .bad{color:var(--bad)} .warn{color:var(--warn)} .muted{color:var(--muted)}
+  .issues{display:grid;gap:10px}
+  .issue{background:#11182a;border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:13px;padding:12px}
+  .issue h3{margin:0 0 5px;font-size:16px}
+  .issue p{margin:0 0 9px;color:var(--muted);font-size:13px;line-height:1.45}
+  .btnRow{display:flex;flex-wrap:wrap;gap:8px}
+  button{border:0;border-radius:11px;padding:10px 12px;font-weight:800;cursor:pointer;transition:.16s transform,.16s opacity,.16s background}
+  button:hover{transform:translateY(-1px)}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  .primary{background:linear-gradient(90deg,var(--accent),#6d5dfc);color:white}
+  .secondary{background:#27324e;color:white}
+  .danger{background:#4b1f2b;color:#ffdbe3}
+  .skillGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+  .skill{background:#10182a;border:1px solid var(--line);padding:12px;border-radius:13px;text-align:left}
+  .skill strong{display:block;margin-bottom:4px}
+  .skill span{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+  .skill.selected{outline:2px solid var(--accent);background:#1b1740}
+  .actionBar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}
+  .actionBar .tip{color:var(--muted);font-size:13px}
+  .next{padding:13px 20px;font-size:16px}
+  .log{height:420px;overflow:auto;background:#0d1425;border:1px solid var(--line);border-radius:14px;padding:10px}
+  .logItem{padding:9px;border-bottom:1px dashed #25304a;font-size:13px;line-height:1.45}
+  .logItem:last-child{border-bottom:0}
+  .tag{display:inline-block;font-size:11px;padding:2px 7px;border-radius:999px;margin-right:5px;background:#27324e;color:#cdd6eb}
+  .tag.good{background:#163724;color:#8df4b1}.tag.bad{background:#4a1e2b;color:#ffc2cf}.tag.warn{background:#493712;color:#ffe290}
+  .statusLine{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .pill{background:#10182a;border:1px solid var(--line);border-radius:999px;padding:6px 9px;font-size:12px;color:var(--muted)}
+  .overlay{position:fixed;inset:0;background:rgba(3,7,18,.82);display:none;align-items:center;justify-content:center;padding:20px;z-index:10}
+  .overlay.show{display:flex}
+  .modal{max-width:560px;width:100%;background:#131a2c;border:1px solid var(--line);border-radius:22px;padding:24px;text-align:center}
+  .modal h2{font-size:34px;margin:0 0 8px}
+  .modal p{color:var(--muted);line-height:1.65}
+  .resultBox{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0}
+  .resultBox .mini{font-size:14px}
+  .rules{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.title{flex-direction:column}.goalBox{width:100%}}
+  @media(max-width:560px){.wrap{padding:12px}.skillGrid,.forecast,.resultBox{grid-template-columns:1fr}.sliderRow{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi .value{font-size:17px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="title">
+    <div>
+      <h1>🎰 가챠회사 사장님</h1>
+      <div class="subtitle">유저를 키울 것인가, 지금 뽑아먹을 것인가. 30턴 안에 누적 순이익 1,000억을 만들어라.</div>
+    </div>
+    <div class="goalBox">
+      <b>목표 진행도</b>
+      <div class="progress"><div id="goalProgress"></div></div>
+      <div id="goalText" class="muted" style="margin-top:7px;font-size:13px">0 / 1,000억</div>
+    </div>
+  </div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="label">현재 턴</div><div class="value" id="turnKpi">1 / 30</div></div>
+    <div class="kpi"><div class="label">누적 순이익</div><div class="value" id="profitKpi">0억</div><small id="lastProfit">이번 턴 -</small></div>
+    <div class="kpi"><div class="label">현금</div><div class="value" id="cashKpi">80억</div><small>0 미만이면 파산</small></div>
+    <div class="kpi"><div class="label">활성 유저</div><div class="value" id="usersKpi">200만</div><small id="userDelta">변화 -</small></div>
+    <div class="kpi"><div class="label">경고</div><div class="value" id="warnKpi">0 / 3</div><small>3회면 정부 철퇴</small></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <section class="panel">
+        <h2 class="sectionTitle">1. 이번 턴 SSR 확률</h2>
+        <div class="sliderRow">
+          <input id="ssrSlider" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
+          <div class="ssrBadge" id="ssrValue">0.070%</div>
+        </div>
+        <div class="forecast">
+          <div class="mini"><b>예상 유저 효과</b><span id="forecastUsers"></span></div>
+          <div class="mini"><b>예상 객단가 효과</b><span id="forecastRevenue"></span></div>
+          <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
+        </div>
+        <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
+      </section>
+
+      <section class="panel" style="margin-top:14px">
+        <h2 class="sectionTitle">2. 이번 턴 이슈 대응</h2>
+        <div id="issues" class="issues"></div>
+        <div id="noIssue" class="muted">이번 턴에는 아직 이슈가 없습니다.</div>
+      </section>
+
+      <section class="panel" style="margin-top:14px">
+        <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
+        <div class="skillGrid" id="skills"></div>
+        <div class="statusLine" id="incidentStatus"></div>
+        <div class="actionBar">
+          <div class="tip" id="actionTip">스킬은 선택하지 않아도 됩니다.</div>
+          <button class="primary next" id="nextTurn">턴 결산하기</button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="panel">
+      <h2 class="sectionTitle">📣 운영 로그</h2>
+      <div class="log" id="log"></div>
+      <div style="margin-top:12px">
+        <button class="secondary" id="restartBtn" style="width:100%">새 게임</button>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2 id="endTitle">게임 종료</h2>
+    <p id="endDesc"></p>
+    <div class="resultBox">
+      <div class="mini"><b>누적 순이익</b><span id="endProfit"></span></div>
+      <div class="mini"><b>최종 유저</b><span id="endUsers"></span></div>
+      <div class="mini"><b>경고</b><span id="endWarnings"></span></div>
+    </div>
+    <button class="primary" id="modalRestart">다시 도전</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const EOK = 100000000;
+  const MAX_TURNS = 30;
+  const TARGET = 1000 * EOK;
+  const MARKET_CAP = 5000000;
+
+  const issueTypes = [
+    {name:"서버 불안정", desc:"접속 실패와 결제 오류가 커뮤니티에 퍼졌습니다.", u:-0.06, r:-0.12},
+    {name:"혐오 갈등 조장 논란", desc:"커뮤니티 갈등이 확산되며 이탈 조짐이 보입니다.", u:-0.11, r:-0.05},
+    {name:"외주 논란", desc:"저품질 외주와 검수 부실 의혹이 제기됐습니다.", u:-0.07, r:-0.07},
+    {name:"지나친 과금 유도 논란", desc:"과금 구조가 지나치다는 비판이 폭발했습니다.", u:-0.08, r:-0.10, lowSSRBonus:true},
+    {name:"직원 권한 남용 논란", desc:"운영진 특혜와 내부 권한 남용 제보가 나왔습니다.", u:-0.09, r:-0.07},
+    {name:"선정성 논란", desc:"표현 수위를 둘러싼 논란이 확산됐습니다.", u:-0.06, r:-0.06}
+  ];
+
+  const skillDefs = [
+    {id:"community", name:"커뮤니티 홍보", cost:5, uses:3, u:[0.03,0.06], r:[0.00,0.03], text:"저위험 성장 투자"},
+    {id:"review", name:"리뷰 조작", cost:2, uses:4, u:[0.00,0.02], r:[0.08,0.12], text:"단기 매출 강화 · 적발 위험"},
+    {id:"viral", name:"인플루언서 바이럴", cost:8, uses:2, u:[0.05,0.08], r:[0.04,0.07], text:"공격적 성장 · 뒷광고 위험"},
+    {id:"showcase", name:"쇼케이스 열기", cost:15, uses:2, u:[0.07,0.12], r:[0.06,0.10], text:"비싸지만 강한 성장 투자"}
+  ];
+
+  let state;
+
+  const $ = id => document.getElementById(id);
+  const rand = (a,b) => a + Math.random()*(b-a);
+  const pct = v => `${v>=0?"+":""}${(v*100).toFixed(1)}%`;
+  const eok = won => `${(won/EOK).toFixed(1)}억`;
+  const people = n => n >= 10000 ? `${(n/10000).toFixed(n>=1000000?0:1)}만` : `${Math.round(n).toLocaleString()}`;
+
+  function init(){
+    state = {
+      turn:1, users:2000000, cash:80*EOK, cumulative:0, warnings:0,
+      ssr:0.07, prevSSR:0.07, ssrHistory:[0.07],
+      issues:[], issueChoices:{}, selectedSkill:null,
+      skillUses:Object.fromEntries(skillDefs.map(s=>[s.id,0])),
+      skillHistory:[], tempHistory:[],
+      incidents:{review:0, ad:0, probability:0},
+      lastProfit:null, lastUserDelta:null, gameOver:false
+    };
+    $("overlay").classList.remove("show");
+    $("log").innerHTML="";
+    log("게임 시작", "초기 유저 200만 · 현금 80억 · 목표 1,000억", "good");
+    beginTurn();
+  }
+
+  function interpolateSSR(x){
+    const pts = [
+      [0.01,-0.14, 0.45],
+      [0.03,-0.07, 0.30],
+      [0.05,-0.01, 0.10],
+      [0.07, 0.01, 0.00],
+      [0.09, 0.06,-0.15],
+      [0.10, 0.08,-0.22]
+    ];
+    for(let i=0;i<pts.length-1;i++){
+      const a=pts[i], b=pts[i+1];
+      if(x>=a[0] && x<=b[0]){
+        const t=(x-a[0])/(b[0]-a[0]);
+        return {u:a[1]+(b[1]-a[1])*t, r:a[2]+(b[2]-a[2])*t};
+      }
+    }
+    return {u:0,r:0};
+  }
+
+  function beginTurn(){
+    state.issues = [];
+    state.issueChoices = {};
+    state.selectedSkill = null;
+
+    issueTypes.forEach((it,idx)=>{
+      if(Math.random()<0.08){
+        state.issues.push({...it, key:`${state.turn}-${idx}`});
+      }
+    });
+
+    render();
+    if(state.issues.length){
+      log(`턴 ${state.turn} 이슈`, `${state.issues.length}개의 운영 이슈가 발생했습니다.`, "warn");
+    } else {
+      log(`턴 ${state.turn}`, "특별한 운영 이슈 없이 시작합니다.", "good");
+    }
+  }
+
+  function render(){
+    $("turnKpi").textContent = `${state.turn} / ${MAX_TURNS}`;
+    $("profitKpi").textContent = eok(state.cumulative);
+    $("cashKpi").textContent = eok(state.cash);
+    $("usersKpi").textContent = people(state.users);
+    $("warnKpi").textContent = `${state.warnings} / 3`;
+    $("lastProfit").textContent = state.lastProfit===null ? "이번 턴 -" : `직전 턴 ${state.lastProfit>=0?"+":""}${eok(state.lastProfit)}`;
+    $("userDelta").textContent = state.lastUserDelta===null ? "변화 -" : `직전 턴 ${pct(state.lastUserDelta)}`;
+
+    const gp = Math.max(0, Math.min(100, state.cumulative/TARGET*100));
+    $("goalProgress").style.width = gp+"%";
+    $("goalText").textContent = `${eok(state.cumulative)} / 1,000억`;
+
+    $("ssrSlider").value = state.ssr.toFixed(3);
+    $("ssrValue").textContent = state.ssr.toFixed(3)+"%";
+    const f=interpolateSSR(state.ssr);
+    $("forecastUsers").textContent=pct(f.u);
+    $("forecastUsers").className=f.u>=0?"good":"bad";
+    $("forecastRevenue").textContent=pct(f.r);
+    $("forecastRevenue").className=f.r>=0?"good":"bad";
+    $("marketSat").textContent=`${(state.users/MARKET_CAP*100).toFixed(0)}% (${people(state.users)} / 500만)`;
+
+    renderIssues();
+    renderSkills();
+    renderIncidents();
+
+    const unresolved = state.issues.some(i=>!state.issueChoices[i.key]);
+    $("nextTurn").disabled = unresolved || state.gameOver;
+    $("actionTip").textContent = unresolved ? "모든 이슈의 대응을 선택해야 결산할 수 있습니다." : (state.selectedSkill ? `${skillDefs.find(s=>s.id===state.selectedSkill).name} 사용 예정` : "스킬은 선택하지 않아도 됩니다.");
+  }
+
+  function renderIssues(){
+    const box=$("issues");
+    box.innerHTML="";
+    $("noIssue").style.display=state.issues.length?"none":"block";
+    state.issues.forEach(it=>{
+      const choice=state.issueChoices[it.key];
+      const div=document.createElement("div");
+      div.className="issue";
+      let mult = (it.lowSSRBonus && state.ssr<=0.03) ? 1.5 : 1;
+      div.innerHTML=`
+        <h3>⚠ ${it.name}</h3>
+        <p>${it.desc}<br>기본 피해: 유저 ${pct(it.u*mult)}, 매출 ${pct(it.r*mult)}${mult>1?` <span class="bad">(낮은 SSR로 피해 1.5배)</span>`:""}</p>
+        <div class="btnRow">
+          <button class="${choice==="real"?"primary":"secondary"}" data-key="${it.key}" data-choice="real">실질 해결 · 6억 · 피해 85% 감소</button>
+          <button class="${choice==="temp"?"primary":"danger"}" data-key="${it.key}" data-choice="temp">임시 해결 · 1억 · 피해 30% 감소</button>
+        </div>`;
+      box.appendChild(div);
+    });
+    box.querySelectorAll("button").forEach(btn=>{
+      btn.onclick=()=>{
+        state.issueChoices[btn.dataset.key]=btn.dataset.choice;
+        render();
+      };
+    });
+  }
+
+  function renderSkills(){
+    const box=$("skills");
+    box.innerHTML="";
+    skillDefs.forEach(s=>{
+      const used=state.skillUses[s.id];
+      const left=s.uses-used;
+      const btn=document.createElement("button");
+      btn.className="skill"+(state.selectedSkill===s.id?" selected":"");
+      btn.disabled=left<=0;
+      btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>
+        <span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>
+        <span>${s.text} · 남은 횟수 ${left}/${s.uses}</span>`;
+      btn.onclick=()=>{
+        state.selectedSkill = state.selectedSkill===s.id ? null : s.id;
+        render();
+      };
+      box.appendChild(btn);
+    });
+  }
+
+  function renderIncidents(){
+    $("incidentStatus").innerHTML = `
+      <span class="pill">리뷰 조작 적발 ${state.incidents.review}/3</span>
+      <span class="pill">뒷광고 적발 ${state.incidents.ad}/3</span>
+      <span class="pill">확률 조작 의심 ${state.incidents.probability}/3</span>
+    `;
+  }
+
+  function addIncident(type,label){
+    state.incidents[type]++;
+    log(label, `누적 ${state.incidents[type]}회`, "bad");
+    if(state.incidents[type]>=3){
+      state.incidents[type]=0;
+      state.warnings++;
+      log("정부 경고", `${label} 누적으로 경고 +1. 현재 ${state.warnings}/3`, "warn");
+    }
+  }
+
+  function rollUserEvents(){
+    let u=0,r=0;
+    const low=state.ssr<=0.03, high=state.ssr>=0.08;
+    // '2턴 이상 유지'는 직전 턴 + 현재 턴을 기준으로 판정
+    const last2=[...state.ssrHistory.slice(-1), state.ssr];
+    const low2=last2.length>=2 && last2.every(x=>x<=0.03);
+    const high2=last2.length>=2 && last2.every(x=>x>=0.08);
+
+    if(low && Math.random()<0.02){
+      const rv=rand(0.40,0.70), uv=-rand(0.08,0.12);
+      r+=rv;u+=uv;log("🐋 핵과금러 폭발", `매출 ${pct(rv)}, 유저 ${pct(uv)}`, "warn");
+    }
+    if(high && Math.random()<0.08){
+      const uv=rand(0.08,0.15); u+=uv;
+      log("🔥 커뮤니티 밈화", `유저 ${pct(uv)}`, "good");
+    }
+    if(low2 && Math.random()<0.33){
+      const uv=-rand(0.08,0.14);u+=uv;
+      log("😵 과금 스트레스 폭발", `유저 ${pct(uv)}`, "bad");
+    }
+    if(high2 && Math.random()<0.25){
+      const uv=rand(0.05,0.09);u+=uv;
+      log("✨ SSR 행복 확산", `유저 ${pct(uv)}`, "good");
+    }
+    return {u,r};
+  }
+
+  function rollSideEffects(){
+    let u=0,r=0;
+
+    const recentSkills=[...state.skillHistory.slice(-2), state.selectedSkill].filter(Boolean);
+    const reviewCount=recentSkills.filter(x=>x==="review").length;
+    if(reviewCount>=2 && Math.random()<0.35){
+      const uv=-rand(0.05,0.10), rv=-rand(0.05,0.10);u+=uv;r+=rv;
+      addIncident("review","🕵️ 리뷰 조작 적발");
+      log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
+    }
+
+    const viralCount=recentSkills.filter(x=>x==="viral").length;
+    if(viralCount>=2 && Math.random()<0.40){
+      const uv=-rand(0.10,0.15), rv=-rand(0.10,0.15);u+=uv;r+=rv;
+      addIncident("ad","📢 뒷광고 적발");
+      log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
+    }
+
+    const recentTemps=[...state.tempHistory.slice(-1), state.issues.some(i=>state.issueChoices[i.key]==="temp")];
+    if(recentTemps.length>=2 && recentTemps.every(Boolean) && Math.random()<0.40){
+      const uv=-rand(0.03,0.08), rv=-rand(0.03,0.08);u+=uv;r+=rv;
+      log("🙈 무응답 운영 논란", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
+    }
+
+    const ssrSeq=[...state.ssrHistory.slice(-2),state.ssr];
+    if(ssrSeq.length>=3){
+      let rapid=0;
+      for(let i=1;i<ssrSeq.length;i++){
+        if(Math.abs(ssrSeq[i]-ssrSeq[i-1])>=0.03) rapid++;
+      }
+      if(rapid>=2 && Math.random()<0.40){
+        const uv=-rand(0.15,0.25), rv=-rand(0.15,0.25);u+=uv;r+=rv;
+        addIncident("probability","🎲 확률 조작 의심");
+        log("의심 확산", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
+      }
+    }
+    return {u,r};
+  }
+
+  function settleTurn(){
+    if(state.gameOver) return;
+    if(state.issues.some(i=>!state.issueChoices[i.key])) return;
+
+    let userMod=0, revenueMod=0, extraCost=0;
+
+    const baseSSR=interpolateSSR(state.ssr);
+    userMod += baseSSR.u;
+    revenueMod += baseSSR.r;
+
+    // 운영 이슈 피해
+    let anyTemp=false;
+    state.issues.forEach(it=>{
+      const choice=state.issueChoices[it.key];
+      const mult=(it.lowSSRBonus && state.ssr<=0.03)?1.5:1;
+      if(choice==="real"){
+        extraCost += 6*EOK;
+        userMod += it.u*mult*0.15;
+        revenueMod += it.r*mult*0.15;
+      } else {
+        extraCost += 1*EOK;
+        userMod += it.u*mult*0.70;
+        revenueMod += it.r*mult*0.70;
+        anyTemp=true;
+      }
+    });
+
+    // 스킬
+    if(state.selectedSkill){
+      const s=skillDefs.find(x=>x.id===state.selectedSkill);
+      extraCost += s.cost*EOK;
+      userMod += rand(s.u[0],s.u[1]);
+      revenueMod += rand(s.r[0],s.r[1]);
+      state.skillUses[s.id]++;
+      log("🧩 스킬 사용", `${s.name} 사용 · ${s.cost}억 지출`, "good");
+    }
+
+    const ue=rollUserEvents(); userMod+=ue.u; revenueMod+=ue.r;
+    const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
+
+    // 양수 유저 변화는 시장 포화에 따라 감쇠
+    let appliedUserMod=userMod;
+    if(appliedUserMod>0){
+      const saturation=Math.max(0,1-state.users/MARKET_CAP);
+      appliedUserMod*=saturation;
+    }
+
+    const oldUsers=state.users;
+    state.users = Math.max(0, Math.min(MARKET_CAP, Math.round(state.users*(1+appliedUserMod))));
+
+    const revenue = state.users * 5000 * Math.max(0.05,1+revenueMod);
+    const variableCost = state.users * 3000;
+    const fixedCost = 27*EOK;
+    const totalCost = variableCost+fixedCost+extraCost;
+    const profit = revenue-totalCost;
+
+    state.cash += profit;
+    state.cumulative += profit;
+    state.lastProfit=profit;
+    state.lastUserDelta = oldUsers>0 ? (state.users/oldUsers-1) : 0;
+
+    log(`💰 턴 ${state.turn} 결산`,
+      `매출 ${eok(revenue)} · 비용 ${eok(totalCost)} · 순이익 ${profit>=0?"+":""}${eok(profit)} · 유저 ${pct(state.lastUserDelta)}`,
+      profit>=0?"good":"bad"
+    );
+
+    state.skillHistory.push(state.selectedSkill);
+    state.tempHistory.push(anyTemp);
+    state.prevSSR=state.ssr;
+    state.ssrHistory.push(state.ssr);
+
+    checkEnd();
+    if(state.gameOver){ render(); return; }
+
+    state.turn++;
+    beginTurn();
+  }
+
+  function checkEnd(){
+    if(state.warnings>=3){
+      end(false,"정부 철퇴","경고 3회가 누적되어 규제 당국의 강제 조치로 서비스가 종료됐습니다.");
+      return;
+    }
+    if(state.cash<0){
+      end(false,"파산","현금이 0 아래로 내려갔습니다. 운영 자금을 버티지 못했습니다.");
+      return;
+    }
+    if(state.users<100000){
+      end(false,"서비스 종료","활성 유저가 10만 명 아래로 떨어져 서비스를 유지할 수 없게 됐습니다.");
+      return;
+    }
+    if(state.cumulative>=TARGET){
+      end(true,"🎉 1,000억 달성!","당신은 유저의 분노, 규제 위험, 현금 압박을 뚫고 목표 순이익을 달성했습니다.");
+      return;
+    }
+    if(state.turn>=MAX_TURNS){
+      end(false,"30턴 종료",`목표까지 ${eok(Math.max(0,TARGET-state.cumulative))} 부족했습니다.`);
+    }
+  }
+
+  function end(win,title,desc){
+    state.gameOver=true;
+    $("endTitle").textContent=title;
+    $("endDesc").textContent=desc;
+    $("endProfit").textContent=eok(state.cumulative);
+    $("endUsers").textContent=people(state.users);
+    $("endWarnings").textContent=`${state.warnings}/3`;
+    $("overlay").classList.add("show");
+  }
+
+  function log(title,text,type=""){
+    const div=document.createElement("div");
+    div.className="logItem";
+    div.innerHTML=`<span class="tag ${type}">${title}</span> ${text}`;
+    $("log").prepend(div);
+  }
+
+  $("ssrSlider").addEventListener("input",e=>{
+    state.ssr=parseFloat(e.target.value);
+    render();
+  });
+  $("nextTurn").onclick=settleTurn;
+  $("restartBtn").onclick=init;
+  $("modalRestart").onclick=init;
+
+  init();
+})();
+</script>
+</body>
+</html>
