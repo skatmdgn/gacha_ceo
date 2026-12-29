@@ -98,6 +98,14 @@
   #policy{font:inherit;width:100%;background:var(--panel2);color:var(--text);padding:10px;border-radius:10px;border:1px solid var(--line)}
   .studio .log{height:270px}
   @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
+  .pickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pickGrid label{color:var(--muted);font-size:12px}
+  .pickGrid select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:9px 5px;font:inherit}
+  .pickGrid select:disabled{opacity:.58}
+  #pickInfo,#pickResults{padding:12px;background:#10182a;border-radius:10px}
+  #pickInfo strong,#pickResults strong,#pickCost{color:var(--cyan)}
+  summary{cursor:pointer}
+  @media(max-width:400px){.pickGrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -139,6 +147,24 @@
         <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
       </section>
 
+      <section class="panel pickup" style="margin-top:14px">
+        <h2 class="sectionTitle">캐릭터 제작실</h2>
+        <div class="pickGrid"><label>신규 기획<select id="pick-dev"></select></label><label>개발 방향<select id="pick-focus"></select></label><label>사전 홍보<select id="pick-tease"></select></label></div>
+        <div class="rules" id="devInfo"></div>
+        <h2 class="sectionTitle" style="margin-top:16px">픽업 편성</h2>
+        <div class="pickGrid"><label>메인 배너<select id="pick-a"></select></label><label>동시 배너<select id="pick-b"></select></label><label>신규 등급<select id="pick-edition"></select></label><label>천장 정책<select id="pick-rule"></select></label></div>
+        <div class="rules" id="pickInfo"></div>
+        <div class="rules" id="pickCost"></div>
+        <div class="rules" id="pickStock"></div>
+        <details class="rules"><summary>출시 규칙과 보유율</summary>
+          결산 시 착수·출시합니다. 2턴 동안 배너와 출시 시점의 SSR 확률을 고정합니다. 마지막 턴은 1턴만 진행합니다. 각 배너에서 SSR의 절반이 해당 픽업입니다. 복각은 종료 4턴 후부터 2억입니다.<br>
+          공유형은 뽑기당 1점, 200점마다 해당 캐릭터 1명 추가 지급. 잔여 점수는 다음 공유형으로 이월합니다. 개별형은 대상 미획득 시 330번째에 확정, 획득 또는 배너 종료 시 초기화됩니다.<br>
+          기념 픽업은 개막 때 무료 20회를 지급합니다. 선공개하면 개발 중 소비가 줄고 완성 턴 관심이 오릅니다. 연속 한정·기념 출시는 과금 피로를 높입니다. 동시 배너는 예산을 공유합니다.<br>
+          계층별 대표 표본 80명 기준입니다. 보유율은 무과금 / 소과금 / 중과금 / 핵과금 순입니다.
+          <div id="pickArchive"></div>
+        </details>
+      </section>
+
       <section class="panel" style="margin-top:14px">
         <h2 class="sectionTitle">2. 이번 턴 운영 사건</h2>
         <div id="issues" class="issues"></div>
@@ -164,6 +190,7 @@
         <h2 class="sectionTitle">유저 구성과 매출</h2>
         <table><thead><tr><th>계층</th><th>인원</th><th>매출</th><th>비중</th></tr></thead><tbody id="audience"></tbody></table>
         <div class="rules" id="flows"></div>
+        <div class="rules" id="pickResults"></div>
         <h2 class="sectionTitle" style="margin-top:16px">누적 운영 상태</h2>
         <div class="rules">현재 수치 → 결산 후 예상치 (100점 기준). 적발 시 추가 변동하며 다음 턴부터 적용됩니다.</div>
         <div id="meters"></div>
@@ -413,7 +440,7 @@
     for(const [k,groups] of Object.entries(themes)){
       if(groups.includes(e.group))w*=1+state.ops[k]/50;
     }
-    return w;
+    return w*bannerWeight(e);
   }
   function eventDelta(e,c){
     if(!c)return {};
@@ -437,6 +464,7 @@
     const delta={trust:0,buzz:-2,fatigue:-2,load:-3,debt:s.load>=60?5:-1,risk:-2};
     const add=d=>{for(const [k,v] of Object.entries(d))delta[k]+=v};
     add(market().delta);
+    add(bannerPlan().delta);
     if(rate<=.03)add({fatigue:12,trust:-4});
     else if(rate<.06)add({fatigue:5});
     else if(rate>=.08)add({trust:2,fatigue:-4});
@@ -449,7 +477,7 @@
     return Object.fromEntries(keys.map(k=>[k,limit(s[k]+delta[k])]));
   }
   // 한 턴에는 인접한 한 계층으로만 이동. 신규 유입은 이동 처리 후 합산.
-  function settleAudience(counts,s,m,u,r,group){
+  function settleAudience(counts,s,m,u,r,group,effects=[0,0,0,0]){
     const trust=(s.trust-60)/100, stress=(s.fatigue-10)/100;
     const appeal=(s.buzz-50)/100, faults=(s.debt-10)/100;
     const loss=themes.fatigue.includes(group)?[.65,1,1.35,1.65]:[1.1,1,.85,.75];
@@ -466,13 +494,13 @@
     const up=[],down=[];
     for(let i=0;i<3;i++){
       const base=[.0028,.006,.003][i];
-      up[i]=Math.round(kept[i]*base*limit(1+trust-stress*.8+m.r*2,0,2));
+      up[i]=Math.round(kept[i]*base*limit(1+trust-stress*.8+m.r*2+effects[i+1],0,2));
       down[i]=Math.round(kept[i+1]*base*tiers[i].initial/tiers[i+1].initial*
         limit(1-trust+stress*1.8-m.r*2,0,4));
       flow[i]+=down[i]-up[i]; flow[i+1]+=up[i]-down[i];
     }
     const sales=flow.map((n,i)=>Math.round(n*tiers[i].price*
-      Math.max(.05,1+r*[0,.75,1,1.1][i]+m.r-stress*[0,.04,.08,.12][i])));
+      Math.max(.05,1+effects[i]+r*[0,.75,1,1.1][i]+m.r-stress*[0,.04,.08,.12][i])));
     return {counts:flow,sales,up,down,joins,leaves:sum(counts)-sum(kept)};
   }
 
@@ -499,6 +527,235 @@
     const plan=describe(policies[state.policy][2])||'추가 비용 없음';
     const changes=describe(Object.fromEntries(keys.map(k=>[k,forecast[k]-state.ops[k]])));
     $("policyNote").textContent=plan+(changes?' / 이번 턴 전체 예상 변화 · '+changes:'');
+  }
+
+  // 실제 운영 사례에서 규칙을 조합했다. 기간·가격·계층별 반응은 게임용 가정이다.
+  // 동시 배너 공유 https://genshin.hoyoverse.com/m/en/news/detail/17072
+  // https://www.hoyolab.com/article/25550561
+  // 200Pt 교환 https://bluearchive.jp/news/newsJump/670
+  // 개별 보장 https://faq.fate-go.us/faq/show/44?site_domain=default
+  // 보너스 지급 https://www.arknights.global/news/1326
+  // 기념 이벤트 https://sensortower.com/ko/blog/goddess-of-victory-nikke-3-5-anniversary
+  // 스토리 연동 https://umamusume.jp/news/detail?id=3628
+  const designs=[
+    ['유리','기상 관측사',68,90,82],['해온','항만 경비대장',88,65,74],
+    ['설아','빙하 탐사대장',86,79,61],['단비','우편 배달부',58,86,96],
+    ['녹스','야간 순찰자',92,68,60],['리라','전파 가수',64,95,76],
+    ['아진','유적 복원사',76,72,93],['모카','정비소장',79,89,68],
+    ['이솔','바람 길잡이',81,80,80],['벨','극장 지배인',70,92,86],
+    ['란','궤도 저격수',95,71,63],['새벽','기록 보관관',72,75,99],
+    ['하랑','비행 교관',90,80,63],['나래','별빛 마술사',66,98,84],
+    ['윤슬','심해 잠수사',83,78,89],['루미','등대지기',78,84,91]
+  ];
+  const directions=[['전투 특화',14,2],['의상 특화',10,1],['스토리 특화',12,2]];
+  const editions=['일반','한정','기념'];
+  const blankPick=()=>({dev:-1,focus:0,a:-1,b:-1,edition:0,rule:0,tease:0});
+  function newStudio(){
+    return {pick:blankPick(),project:null,live:null,peak:80,streak:0,last:null,
+      roster:designs.map(([name,role,power,art,story],id)=>({id,name,role,power,art,story,
+        ready:id<2,last:0,edition:0,owned:[0,0,0,0]})),
+      // 각 계층의 대표 표본. 무료권·교환 잔액·개별 실패 횟수를 따로 보관한다.
+      samples:tiers.map((_,i)=>Array.from({length:80},(_,j)=>({
+        tickets:(j*7)%50,points:0,miss:[0,0],copies:{},budget:.6+(j%17)/20
+      })))};
+  }
+  function available(c){
+    return c.ready && (!c.last || state.turn>=c.last+4);
+  }
+  function draft(){
+    const z=state.studio,p=z.pick;
+    if(z.live)return z.live;
+    if(!availableId(p.a))return null;
+    const ids=[p.a];
+    if(p.b!==p.a&&availableId(p.b))ids.push(p.b);
+    const cards=ids.map(i=>z.roster[i]);
+    const type=cards.map(c=>c.last?c.edition:p.edition);
+    return {ids,type,rule:p.rule,start:state.turn,rate:state.ssr,
+      cost:sum(cards.map((c,i)=>c.last?2:[4,7,12][type[i]])),
+      limited:type.some(Boolean),power:Math.max(...cards.map(c=>c.power))};
+  }
+  function availableId(id){return id>=0&&!!state.studio.roster[id]&&available(state.studio.roster[id])}
+  function development(){
+    const z=state.studio,p=z.pick,c=z.roster[p.dev];
+    if(z.project||!c||c.ready)return null;
+    const [,cost,time]=directions[p.focus];
+    const due=state.turn+time+Number(state.ops.load>=70);
+    return due>MAX_TURNS?null:{id:p.dev,focus:p.focus,due,cost,tease:!!p.tease};
+  }
+  function bannerPlan(){
+    const z=state.studio,b=draft(),dev=development(),opening=b&&!z.live;
+    const delta={};
+    const change=(k,v)=>delta[k]=(delta[k]||0)+v;
+    if(dev){change('load',dev.focus===1?7:12);if(dev.tease)change('buzz',5)}
+    if(opening){
+      change('buzz',b.type.includes(2)?14:6);
+      change('load',b.ids.length*4);
+      change('fatigue',b.limited?6+z.streak*4:-2);
+      if(b.rule){change('risk',5);change('trust',-2)}
+      else change('trust',2);
+      if(b.power>z.peak+8){change('trust',-6);change('fatigue',6)}
+    }else if(!b&&z.streak)change('fatigue',-4);
+    return {b,dev,delta,cost:(dev?.cost||0)+(opening?b.cost:0)};
+  }
+  function prepareTurn(){
+    const z=state.studio;
+    z.pick=blankPick();
+    if(z.project?.due===state.turn){
+      const {id,focus,tease}=z.project,c=z.roster[id];
+      c[['power','art','story'][focus]]+=15;
+      c.ready=true;c.promo=tease?state.turn:0;
+      log('개발 완료',c.name+' · '+directions[focus][0]+' 출시 가능','good');
+      z.project=null;
+    }
+  }
+  function attraction(c,i,b){
+    const z=state.studio,m=market(),s=state.ops;
+    const power=c.power-Math.max(0,z.peak-c.power)*.55;
+    const taste=[c.story*.6+c.art*.4,c.art*.65+c.story*.35,
+      power*.65+c.story*.35,power*.8+c.art*.2][i];
+    const season=[.08,-.12,c.art/600,-.09,b.rule?-.13:0,c.story/750][markets.indexOf(m)];
+    return limit(taste/100+season+(s.trust-60)/400+(s.buzz-50)/400-s.fatigue/340
+      -s.debt/700+(c.promo===state.turn?.12:0)+(c.last?-.08:0)
+      +(c.heat||0)-c.owned[i]*(i===3?.12:.38),.05,1.4);
+  }
+  function pull(profile,b,slot,n,rng=Math.random){
+    const id=b.ids[slot];
+    for(let k=0;k<n;k++){
+      const hit=rng()<b.rate/100*.5;
+      if(b.rule===0){
+        if(hit)profile.copies[id]=(profile.copies[id]||0)+1;
+        if(++profile.points>=200){
+          profile.points-=200;
+          profile.copies[id]=(profile.copies[id]||0)+1;
+        }
+      }else if(hit||++profile.miss[slot]>=330){
+        profile.copies[id]=(profile.copies[id]||0)+1;
+        profile.miss[slot]=0;
+      }
+    }
+  }
+  function runPickup({b,dev}){
+    const z=state.studio, opening=b&&!z.live, saving=Boolean((dev||z.project)?.tease);
+    const effects=[0,0,0,0],paid=[],free=[],awards=[];
+    let growth=0;
+    if(dev)z.project=dev;
+    if(opening){
+      z.live=b;
+      b.creep=b.power>z.peak+8;
+      z.peak=Math.max(z.peak,b.power);
+      z.streak=b.limited?z.streak+1:0;
+      b.ids.forEach((id,j)=>{
+        const c=z.roster[id];
+        c.edition=b.type[j];
+        c.heat=rand(-.16,.16);
+      });
+    }
+    if(!b)z.streak=0;
+    if(opening)log('출시 반응',b.ids.map(i=>{
+      const c=z.roster[i];
+      return c.name+' '+(c.heat>.08?'기대 이상':c.heat<-.08?'기대 이하':'예상 범위');
+    }).join(' · '),'good');
+    const cards=b?b.ids.map(id=>z.roster[id]):[];
+    const closing=b&&(state.turn>b.start||state.turn===MAX_TURNS);
+    const festival=b?.type.includes(2);
+    z.samples.forEach((group,i)=>{
+      const scores=cards.map(c=>attraction(c,i,b));
+      if(!i&&b)growth=(Math.max(...scores)-.5)*.05;
+      let money=0,tickets=0,copies=0;
+      for(const [j,v] of group.entries()){
+        v.tickets=Math.min(300,v.tickets+12+(festival&&opening?20:0)+(state.policy===2?10:0));
+        if(!b)continue;
+        let budget=Math.round([0,12,62,240][i]*v.budget*(saving?.6:1));
+        const slots=cards.map((_,k)=>k);
+        if(j%2)slots.reverse();
+        for(const k of slots){
+          const c=cards[k],prior=v.copies[c.id]||0;
+          if(prior>=[1,1,1,6][i])continue;
+          const desire=scores[k]*(b.type[k]?1.12:1)*(opening?1:.8)*(saving?.72:1);
+          const wanted=Math.round([30,42,100,285][i]*v.budget*desire/slots.length**.5);
+          const cap=i===3?6:1;
+          let used=0,buy=0;
+          const max=Math.min(wanted,v.tickets+budget);
+          // 교환이나 확정으로 목표를 채우면 남은 예산은 쓰지 않는다.
+          while(used+buy<max&&(v.copies[c.id]||0)<cap){
+            if(used<v.tickets)used++;else buy++;
+            pull(v,b,k,1);
+          }
+          tickets+=used;money+=buy;v.tickets-=used;budget-=buy;
+
+          copies+=(v.copies[c.id]||0)-prior;
+        }
+        if(closing)v.miss=[0,0];
+      }
+      cards.forEach(c=>c.owned[i]=group.filter(v=>v.copies[c.id]).length/group.length);
+      paid[i]=money/group.length;free[i]=tickets/group.length;awards[i]=copies/group.length;
+      // 기존 객단가에 대표 표본의 유료 수요만 반영. 배너 매출을 다시 더하지 않는다.
+      if(i)effects[i]=(b?(paid[i]/[1,12,62,240][i]-.32)*.3:0)-(saving?.045:0);
+    });
+    if(b){
+      const title=cards.map(c=>c.name).join(' + ');
+      z.last={title,ids:b.ids,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
+      log('픽업 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
+      if(closing){
+        cards.forEach(c=>c.last=state.turn);
+        z.live=null;
+      }
+    }
+    return {growth,effects};
+  }
+  function bannerWeight(e){
+    const z=state.studio,last=z.last;
+    if(!last||state.turn-last.turn>2)return 1;
+    if(last.creep&&['power','boss','spin'].includes(e.id))return 5;
+    if(last.limited&&['rush','paid','pity'].includes(e.id))return 2+z.streak;
+    if(last.ids.some(i=>z.roster[i].art>=90)&&['art','fan','cosplay'].includes(e.id))return 3;
+    if(last.ids.some(i=>z.roster[i].story>=90)&&['vote','spoiler','meme'].includes(e.id))return 3;
+    if(['odds','floor','translation'].includes(e.id))return 1+state.ops.load/40;
+    return 1;
+  }
+  function renderPickup(){
+    const z=state.studio,p=z.pick,{b,dev,delta,cost}=bannerPlan();
+    if(state.gameOver)return;
+    const option=(id,label)=>[id,label];
+    const select=(key,options,disabled=false)=>{
+      const el=$('pick-'+key);
+      el.innerHTML=options.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+      el.value=p[key];el.disabled=disabled||state.gameOver;
+      el.onchange=()=>{
+        p[key]=Number(el.value);
+        if(p.a===p.b||p.a<0)p.b=-1;
+        renderPickup();renderStudio();
+      };
+    };
+    const ready=z.roster.filter(available),names=c=>option(c.id,c.name+(c.last?' · 복각 '+editions[c.edition]:' · 신규'));
+    const locked=!!z.live;
+    if(locked){
+      p.a=b.ids[0];p.b=b.ids[1]??-1;p.rule=b.rule;
+      p.edition=b.type[b.ids.findIndex(i=>!z.roster[i].last)]??b.type[0];
+    }
+    if(z.project){p.focus=z.project.focus;p.tease=Number(z.project.tease)}
+    const list=(a)=>a.map((t,i)=>option(i,t));
+    select('dev',[[-1,z.project?'개발 중':'개발 안 함'],...z.roster.filter(c=>!c.ready&&c.id!==z.project?.id).map(c=>option(c.id,c.name+' · '+c.role))],!!z.project||state.turn===MAX_TURNS);
+    select('focus',list(directions.map(([name,cost,t])=>name+' · '+cost+'억 / '+(t+Number(state.ops.load>=70))+'턴')),p.dev<0);
+    select('tease',list(['비공개 개발','선공개 · 재화 비축']),p.dev<0);
+    select('a',[[-1,locked?'진행 중':'픽업 휴식'],...ready.map(names)],locked);
+    select('b',[[-1,'단독 픽업'],...ready.filter(c=>c.id!==p.a).map(names)],locked||p.a<0);
+    select('edition',list(['일반 · 4억','한정 · 7억','기념 · 12억']),locked||!b?.ids.some(i=>!z.roster[i].last));
+    select('rule',list(['200회 공유 교환','330회 개별 보장']),locked||!b);
+    const work=z.project||dev;
+    const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
+    $('devInfo').textContent=work?info(z.roster[work.id])+' · '+directions[work.focus][0]+' +15 · '+work.due+'턴 완성'+(work.tease?' · 선공개 중':''):
+      p.dev>=0?'남은 기간이 부족해 착수하지 않습니다.':'완성 캐릭터 '+ready.length+'명 · 개발팀 피로 70 이상이면 개발 기간 +1턴';
+    $('pickInfo').innerHTML=b?`<strong>${b.ids.map((id,k)=>z.roster[id].name+' ['+editions[b.type[k]]+']').join(' + ')}</strong>
+      <br>${b.start}~${Math.min(b.start+1,MAX_TURNS)}턴 · ${b.rule?'개별 330회':'공유 200회'} · 대상별 1회 확률 ${(b.rate/2).toFixed(4)}%
+      ${b.ids.map(id=>'<br>'+info(z.roster[id])).join('')}
+      ${b.power>z.peak+8?'<br>성능 격차 경고 · 신뢰 하락 및 밸런스 논란 증가':''}`:'픽업 공백기 · 무료권을 비축합니다.';
+    $('pickCost').textContent='이번 턴 개발·출시비 '+cost+'억'+(describe(delta)?' · '+describe(delta):'');
+    $('pickStock').textContent='계층별 평균 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
+    const last=z.last;
+    $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
+      <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 픽업 결산 후 계층별 결과가 표시됩니다.';
+    $('pickArchive').innerHTML=z.roster.filter(c=>c.ready).map(c=>`<p>${info(c)}<br>${z.live?.ids.includes(c.id)?'진행 중':c.last?'복각 '+(c.last+4)+'턴부터':'출시 대기'} · 보유율 ${c.owned.map(v=>Math.round(v*100)+'%').join(' / ')}</p>`).join('');
   }
 
   function drawEvent(){
@@ -535,7 +792,7 @@
 
   function init(){
     state = {
-      turn:1, users:sum(tiers.map(t=>t.initial)),plan:calendar(),policy:0,
+      turn:1, studio:newStudio(), users:sum(tiers.map(t=>t.initial)),plan:calendar(),policy:0,
       ops:Object.fromEntries(keys.map(k=>[k,stats[k][1]])),
       audience:{counts:tiers.map(t=>t.initial),sales:tiers.map(t=>t.initial*t.price)}, cash:80*EOK, cumulative:0, warnings:0,
       ssr:0.07, prevSSR:0.07, ssrHistory:[0.07],
@@ -575,6 +832,7 @@
     state.selectedSkill = null;
 
     state.policy=0;
+    prepareTurn();
     if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
     render();
@@ -606,6 +864,7 @@
     $("marketSat").textContent=`${(state.users/MARKET_CAP*100).toFixed(0)}% (${people(state.users)} / 500만)`;
 
     renderStudio();
+    renderPickup();
     renderIssues();
     renderSkills();
     renderIncidents();
@@ -762,8 +1021,9 @@
     if(state.gameOver) return;
     if(state.issues.some(i=>!state.issueChoices[i.id])) return;
 
+    const launch=bannerPlan();
     state.caught=0;
-    let userMod=0, revenueMod=0, extraCost=policies[state.policy][1]*EOK;
+    let userMod=0, revenueMod=0, extraCost=(policies[state.policy][1]+launch.cost)*EOK;
 
     const baseSSR=interpolateSSR(state.ssr);
     userMod += baseSSR.u;
@@ -796,11 +1056,15 @@
     const ue=rollUserEvents(); userMod+=ue.u; revenueMod+=ue.r;
     const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
 
+    const updated=projectOps(state.caught);
+    if(launch.cost)log('제작·출시',launch.cost+'억 지출'+(launch.dev?' · '+state.studio.roster[launch.dev.id].name+' 개발 착수':''),'warn');
+    const pickup=runPickup(launch);
+    userMod+=pickup.growth;
     const oldUsers=state.users;
-    state.audience=settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group);
+    state.audience=settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group,pickup.effects);
     state.users=sum(state.audience.counts);
     const revenue=sum(state.audience.sales);
-    const updated=projectOps(state.caught);
+
     const change=describe(Object.fromEntries(keys.map(k=>[k,updated[k]-state.ops[k]])));
     log(policies[state.policy][0]+' · '+policies[state.policy][1]+'억',change||'운영 상태 유지','warn');
     state.ops=updated;
@@ -885,4 +1149,5 @@
 </script>
 </body>
 </html>
+
 
