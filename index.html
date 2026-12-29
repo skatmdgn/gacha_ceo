@@ -104,11 +104,11 @@
   @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
   #pickResults{padding:12px;background:#10182a;border-radius:10px}
   #pickResults strong,#pickCost,#projectTitle{color:var(--cyan)}
-  .divider{border-top:1px solid var(--line);padding-top:13px;margin-top:14px}
+
   .plans.tight{margin-top:0}
   .tight .plan{padding:7px 3px}
-  .pager{flex-shrink:0;display:flex;gap:5px;align-items:center;color:var(--muted);font-size:12px}
-  .pager button{padding:7px 10px}
+
+
   .plan[aria-pressed=true] strong:before{content:"✓ "}
   #pickArchive{max-height:240px;overflow:auto}
   .wrap{max-width:1110px;padding:18px}
@@ -135,7 +135,7 @@
   .meter small{display:none}
   .kpi{scroll-margin-top:12px}
   #receipt{border-left:3px solid var(--cyan);margin-bottom:12px}
-  #launchTitle{font-size:13px;color:#bdd0eb;line-height:1.55}
+
   .actionBar>div{min-width:0}
   .actionBar{position:sticky;bottom:8px;z-index:5;background:#17223bf7;border:1px solid #394967;padding:12px 16px;border-radius:16px;box-shadow:0 8px 20px #0006}
   .actionBar .tip{margin-top:3px;word-break:keep-all}
@@ -215,27 +215,18 @@
 
 
       <section class="panel pickup" style="margin-top:14px">
-        <div class="line"><h2 class="sectionTitle">2. 캐릭터 출시</h2><button id="cancelLaunch" class="secondary">출시 취소</button></div>
-        <div id="finished" class="good"></div>
-        <div id="launchTitle"></div>
-        <div id="launchPager" class="pager"></div>
-        <div id="quickLaunch" class="plans"></div>
-        <div id="quickEdition" class="plans"></div>
-        <div id="guarantee" class="plans"></div>
-        <div id="pickInfo" class="rules"></div>
-        <div class="line divider"><h2 class="sectionTitle">캐릭터 제작실</h2><button id="cancelDev" class="secondary">기획 취소</button></div>
-        <div class="line"><span id="projectTitle" class="rules"></span><div id="devPager" class="pager"></div></div>
+        <h2 class="sectionTitle">2. 캐릭터 출시</h2>
+        <div class="rules">기획안 하나를 고르면 이번 턴에 바로 픽업합니다.</div>
         <div id="proposals" class="plans"></div>
-        <div id="focus" class="plans"></div>
-        <div id="promo" class="plans"></div>
-        <div id="devInfo" class="rules"></div>
+        <div id="hold" class="plans"></div>
+        <div id="pickInfo" class="rules"></div>
         <div id="pickCost" class="rules"></div>
       </section>
     </div>
     <aside class="studio">
       <section class="panel">
         <div id="tabs" class="plans tight"></div>
-        <div id="skillPane">
+        <div id="skillPane" hidden>
         <h2 class="sectionTitle" style="margin-top:14px">3. <span id="skillTitle">운영 스킬 선택</span> · 턴당 1개</h2>
         <p class="rules">선택하면 효과가 보이고 다시 누르면 취소됩니다. 무료 스킬은 자주 쓸수록 불이익이 커집니다.</p>
         <div class="skillGrid" id="skills"></div>
@@ -253,7 +244,7 @@
         <div class="rules" id="statHelp"></div>
         <div class="rules" id="opsPreview"></div>
         </div>
-        <div id="history" hidden><div class="log" id="log"></div></div>
+        <div id="history"><div class="log" id="log"></div></div>
       </section>
       <section class="panel dashboard">
         <h2 class="sectionTitle">운영 상태</h2>
@@ -477,7 +468,7 @@
     trust:['신뢰도',60,'높을수록 이탈 감소·결제 전환 증가',true],
     buzz:['시장 관심도',50,'높을수록 유입·호재 증가',true],
     fatigue:['과금 피로',10,'결제 축소·과금 논란 증가'],
-    load:['개발팀 피로',15,'개발 지연·기술 부채 증가'],
+    load:['개발팀 피로',15,'개발 이슈·기술 부채 증가'],
     debt:['기술 부채',10,'서버 장애·이탈 증가'],
     risk:['규제 위험',5,'적발 확률·조사 사건 증가']
   };
@@ -590,7 +581,7 @@
   }
 
   // 실제 운영 사례에서 규칙을 조합했다. 기간·가격·계층별 반응은 게임용 가정이다.
-  // 동시 배너 공유 https://genshin.hoyoverse.com/m/en/news/detail/17072
+
   // https://www.hoyolab.com/article/25550561
   // 200Pt 교환 https://bluearchive.jp/news/newsJump/670
   // 개별 보장 https://faq.fate-go.us/faq/show/44?site_domain=default
@@ -607,66 +598,43 @@
     ['하랑','비행 교관',90,80,63],['나래','별빛 마술사',66,98,84],
     ['윤슬','심해 잠수사',83,78,89],['루미','등대지기',78,84,91]
   ];
-  const directions=[['전투 특화',14,2],['의상 특화',10,1],['스토리 특화',12,2]];
   const editions=['일반','한정','기념'];
-  const blankPick=()=>({dev:-1,focus:0,a:-1,b:-1,edition:0,rule:0,tease:0});
   function newStudio(){
-    return {pick:blankPick(),project:null,live:null,peak:80,streak:0,last:null,
+    return {offers:[],selected:-1,peak:80,streak:0,last:null,
       roster:designs.map(([name,role,power,art,story],id)=>({id,name,role,power,art,story,
-        ready:id<2,last:0,edition:0,owned:[0,0,0,0]})),
+        last:0,edition:0,owned:[0,0,0,0]})),
       // 각 계층의 대표 표본. 무료권·교환 잔액·개별 실패 횟수를 따로 보관한다.
       samples:tiers.map((_,i)=>Array.from({length:80},(_,j)=>({
-        tickets:(j*7)%50,points:0,miss:[0,0],copies:{},budget:.6+(j%17)/20
+        tickets:(j*7)%50,points:0,miss:0,copies:{},budget:.6+(j%17)/20
       })))};
   }
-  function available(c){
-    return c.ready && (!c.last || state.turn>=c.last+4);
-  }
-  function draft(){
-    const z=state.studio,p=z.pick;
-    if(z.live)return z.live;
-    if(!availableId(p.a))return null;
-    const ids=[p.a];
-    if(p.b!==p.a&&availableId(p.b))ids.push(p.b);
-    const cards=ids.map(i=>z.roster[i]);
-    const type=cards.map(c=>c.last?c.edition:p.edition);
-    return {ids,type,rule:p.rule,start:state.turn,rate:state.ssr,
-      cost:sum(cards.map((c,i)=>c.last?2:[4,7,12][type[i]])),
-      limited:type.some(Boolean),power:Math.max(...cards.map(c=>c.power))};
-  }
-  function availableId(id){return id>=0&&!!state.studio.roster[id]&&available(state.studio.roster[id])}
-  function development(){
-    const z=state.studio,p=z.pick,c=z.roster[p.dev];
-    if(z.project||!c||c.ready)return null;
-    const [,cost,time]=directions[p.focus];
-    const due=state.turn+time+Number(state.ops.load>=70);
-    return due>MAX_TURNS?null:{id:p.dev,focus:p.focus,due,cost,tease:!!p.tease};
+  function prepareTurn(){
+    const z=state.studio;
+    // 직전 턴의 세 후보와 복각 대기 중인 캐릭터는 제외한다.
+    const pool=z.roster.filter(c=>(!c.last||state.turn>=c.last+4)&&!z.offers.some(o=>o.id===c.id));
+    z.selected=-1;
+    z.offers=editions.map((_,index)=>{
+      const [c]=pool.splice(Math.floor(Math.random()*pool.length),1);
+      const type=c.last?c.edition:index;
+      return {id:c.id,type,rule:Math.floor(Math.random()*2),power:c.power,
+        limited:type!==0,cost:c.last?2:[4,7,12][type]};
+    }).sort((a,b)=>a.cost-b.cost);
   }
   function bannerPlan(){
-    const z=state.studio,b=draft(),dev=development(),opening=b&&!z.live;
+    const z=state.studio,offer=z.offers[z.selected];
+    const b=offer?{...offer,rate:state.ssr}:null;
     const delta={};
     const change=(k,v)=>delta[k]=(delta[k]||0)+v;
-    if(dev){change('load',dev.focus===1?7:12);if(dev.tease)change('buzz',5)}
-    if(opening){
-      change('buzz',b.type.includes(2)?14:6);
-      change('load',b.ids.length*4);
+
+    if(b){
+      change('buzz',b.type===2?14:6);
+      change('load',4);
       change('fatigue',b.limited?6+z.streak*4:-2);
       if(b.rule){change('risk',5);change('trust',-2)}
       else change('trust',2);
       if(b.power>z.peak+8){change('trust',-6);change('fatigue',6)}
     }else if(!b&&z.streak)change('fatigue',-4);
-    return {b,dev,delta,cost:(dev?.cost||0)+(opening?b.cost:0)};
-  }
-  function prepareTurn(){
-    const z=state.studio;
-    z.pick=blankPick();
-    if(z.project?.due===state.turn){
-      const {id,focus,tease}=z.project,c=z.roster[id];
-      c[['power','art','story'][focus]]+=15;
-      c.ready=true;c.completed=state.turn;c.promo=tease?state.turn:0;
-      log('개발 완료',c.name+' · '+directions[focus][0]+' 출시 가능','good');
-      z.project=null;
-    }
+    return {b,delta,cost:b?.cost||0};
   }
   function attraction(c,i,b){
     const z=state.studio,m=market(),s=state.ops;
@@ -675,11 +643,11 @@
       power*.65+c.story*.35,power*.8+c.art*.2][i];
     const season=[.08,-.12,c.art/600,-.09,b.rule?-.13:0,c.story/750][markets.indexOf(m)];
     return limit(taste/100+season+(s.trust-60)/400+(s.buzz-50)/400-s.fatigue/340
-      -s.debt/700+(c.promo===state.turn?.12:0)+(c.last?-.08:0)
+      -s.debt/700+(c.last?-.08:0)
       +(c.heat||0)-c.owned[i]*(i===3?.12:.38),.05,1.4);
   }
-  function pull(profile,b,slot,n,rng=Math.random){
-    const id=b.ids[slot];
+  function pull(profile,b,n,rng=Math.random){
+    const id=b.id;
     for(let k=0;k<n;k++){
       const hit=rng()<b.rate/100*.5;
       if(b.rule===0){
@@ -688,78 +656,54 @@
           profile.points-=200;
           profile.copies[id]=(profile.copies[id]||0)+1;
         }
-      }else if(hit||++profile.miss[slot]>=330){
+      }else if(hit||++profile.miss>=330){
         profile.copies[id]=(profile.copies[id]||0)+1;
-        profile.miss[slot]=0;
+        profile.miss=0;
       }
     }
   }
-  function runPickup({b,dev}){
-    const z=state.studio, opening=b&&!z.live, saving=Boolean((dev||z.project)?.tease);
+  function runPickup({b}){
+    const z=state.studio,c=b&&z.roster[b.id];
     const effects=[0,0,0,0],paid=[],free=[],awards=[];
     let growth=0;
-    if(dev)z.project=dev;
-    if(opening){
-      z.live=b;
+    if(b){
       b.creep=b.power>z.peak+8;
       z.peak=Math.max(z.peak,b.power);
-      z.streak=b.limited?z.streak+1:0;
-      b.ids.forEach((id,j)=>{
-        const c=z.roster[id];
-        c.edition=b.type[j];
-        c.heat=rand(-.16,.16);
-      });
+      c.edition=b.type;
+      c.heat=rand(-.16,.16);
+      log('출시 반응',c.name+' '+(c.heat>.08?'기대 이상':c.heat<-.08?'기대 이하':'예상 범위'),'good');
     }
-    if(!b)z.streak=0;
-    if(opening)log('출시 반응',b.ids.map(i=>{
-      const c=z.roster[i];
-      return c.name+' '+(c.heat>.08?'기대 이상':c.heat<-.08?'기대 이하':'예상 범위');
-    }).join(' · '),'good');
-    const cards=b?b.ids.map(id=>z.roster[id]):[];
-    const closing=b&&(state.turn>b.start||state.turn===MAX_TURNS);
-    const festival=b?.type.includes(2);
+    z.streak=b?.limited?z.streak+1:0;
     z.samples.forEach((group,i)=>{
-      const scores=cards.map(c=>attraction(c,i,b));
-      if(!i&&b)growth=(Math.max(...scores)-.5)*.05;
+      const score=b?attraction(c,i,b):0;
+      if(!i&&b)growth=(score-.5)*.05;
       let money=0,tickets=0,copies=0;
-      for(const [j,v] of group.entries()){
-        v.tickets=Math.min(300,v.tickets+12+(festival&&opening?20:0)+(state.selectedSkill==="gift"?10:0));
+      for(const v of group){
+        v.tickets=Math.min(300,v.tickets+12+(b?.type===2?20:0)+(state.selectedSkill==="gift"?10:0));
         if(!b)continue;
-        let budget=Math.round([0,12,62,240][i]*v.budget*(saving?.6:1));
-        const slots=cards.map((_,k)=>k);
-        if(j%2)slots.reverse();
-        for(const k of slots){
-          const c=cards[k],prior=v.copies[c.id]||0;
-          if(prior>=[1,1,1,6][i])continue;
-          const desire=scores[k]*(b.type[k]?1.12:1)*(opening?1:.8)*(saving?.72:1);
-          const wanted=Math.round([30,42,100,285][i]*v.budget*desire/slots.length**.5);
-          const cap=i===3?6:1;
-          let used=0,buy=0;
-          const max=Math.min(wanted,v.tickets+budget);
-          // 교환이나 확정으로 목표를 채우면 남은 예산은 쓰지 않는다.
-          while(used+buy<max&&(v.copies[c.id]||0)<cap){
-            if(used<v.tickets)used++;else buy++;
-            pull(v,b,k,1);
-          }
-          tickets+=used;money+=buy;v.tickets-=used;budget-=buy;
-
-          copies+=(v.copies[c.id]||0)-prior;
+        const budget=Math.round([0,12,62,240][i]*v.budget);
+        const prior=v.copies[c.id]||0,cap=i===3?6:1;
+        const wanted=Math.round([30,42,100,285][i]*v.budget*score*(b.limited?1.12:1));
+        const max=Math.min(wanted,v.tickets+budget);
+        let used=0,buy=0;
+        while(used+buy<max&&(v.copies[c.id]||0)<cap){
+          if(used<v.tickets)used++;else buy++;
+          pull(v,b,1);
         }
-        if(closing)v.miss=[0,0];
+        tickets+=used;money+=buy;v.tickets-=used;
+        copies+=(v.copies[c.id]||0)-prior;
+        v.miss=0;
       }
-      cards.forEach(c=>c.owned[i]=group.filter(v=>v.copies[c.id]).length/group.length);
+      if(c)c.owned[i]=group.filter(v=>v.copies[c.id]).length/group.length;
       paid[i]=money/group.length;free[i]=tickets/group.length;awards[i]=copies/group.length;
       // 기존 객단가에 대표 표본의 유료 수요만 반영. 배너 매출을 다시 더하지 않는다.
-      if(i)effects[i]=(b?(paid[i]/[1,12,62,240][i]-.32)*.3:0)-(saving?.045:0);
+      if(i)effects[i]=(b?(paid[i]/[1,12,62,240][i]-.32)*.3:0);
     });
     if(b){
-      const title=cards.map(c=>c.name).join(' + ');
-      z.last={title,ids:b.ids,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
+      const title=c.name;
+      z.last={title,id:c.id,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
       log('픽업 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
-      if(closing){
-        cards.forEach(c=>c.last=state.turn);
-        z.live=null;
-      }
+      c.last=state.turn;
     }
     return {growth,effects};
   }
@@ -768,31 +712,10 @@
     if(!last||state.turn-last.turn>2)return 1;
     if(last.creep&&['power','boss','spin'].includes(e.id))return 5;
     if(last.limited&&['rush','paid','pity'].includes(e.id))return 2+z.streak;
-    if(last.ids.some(i=>z.roster[i].art>=90)&&['art','fan','cosplay'].includes(e.id))return 3;
-    if(last.ids.some(i=>z.roster[i].story>=90)&&['vote','spoiler','meme'].includes(e.id))return 3;
+    if(z.roster[last.id].art>=90&&['art','fan','cosplay'].includes(e.id))return 3;
+    if(z.roster[last.id].story>=90&&['vote','spoiler','meme'].includes(e.id))return 3;
     if(['odds','floor','translation'].includes(e.id))return 1+state.ops.load/40;
     return 1;
-  }
-  // 카드 이동은 선택과 난수에 영향을 주지 않는다.
-  function pageOf(id,rows){
-    const bar=$(id),count=Math.ceil(rows.length/3);
-    const page=state.pages[id]||0;
-    bar.innerHTML='';
-    bar.hidden=count<=1;
-    if(count<=1)return rows;
-    for(const [label,step] of [['이전',-1],['다음',1]]){
-      const btn=document.createElement('button');
-      btn.className='secondary';
-      btn.textContent=label;
-      btn.onclick=()=>{state.pages[id]=(page+count+step)%count;render()};
-      bar.appendChild(btn);
-      if(step<0){
-        const position=document.createElement('span');
-        position.textContent=(page+1)+'/'+count;
-        bar.appendChild(position);
-      }
-    }
-    return rows.slice(page*3,page*3+3);
   }
   function drawChoices(id,rows){
     const box=$(id);
@@ -810,7 +733,7 @@
 
   function renderDesk(){
     if(state.gameOver)return;
-    const z=state.studio,p=z.pick,{dev,b,cost,delta}=bannerPlan();
+    const z=state.studio,{b,cost,delta}=bannerPlan();
     const skill=skillDefs.find(s=>s.id===state.selectedSkill);
     const event=state.issues[0],response=event&&state.issueChoices[event.id];
     $('eventPanel').hidden=!event;
@@ -818,7 +741,7 @@
     const fees=cost+(skill?.cost||0)+(response?.cost||0);
     $('spend').textContent='이번 턴 추가 비용 '+(fees?fees+'억':'0원');
     $('actionTip').textContent=event&&!response?'운영 사건에 먼저 대응하세요.':
-      [dev&&z.roster[dev.id].name+' 개발',b&&!z.live&&'픽업 출시',skill?.name,response?.label].filter(Boolean).join(' · ')||'추가 선택 없이 결산할 수 있습니다.';
+      [b&&z.roster[b.id].name+' 픽업',skill?.name,response?.label].filter(Boolean).join(' · ')||'추가 선택 없이 결산할 수 있습니다.';
     drawChoices('strategy',[
       ['수익 우선','객단가 중심',state.ssr===.03,()=>state.ssr=.03],
       ['균형 유지','기본 확률',state.ssr===.07,()=>state.ssr=.07],
@@ -827,55 +750,13 @@
     const panes=['skillPane','report','history'];
     panes.forEach(id=>$(id).hidden=state.tab!==id);
     drawChoices('tabs',panes.map((id,i)=>[['운영 스킬','경영 보고서','운영 로그'][i],'',state.tab===id,()=>state.tab=id]));
-    const work=z.project||dev;
-    const trait=['전투','비주얼','서사'],fields=['power','art','story'];
-    const candidates=z.roster.filter(c=>!c.ready);
-    const plans=[];
-    const duration=i=>directions[i][2]+Number(state.ops.load>=70);
-    const allowed=[0,1,2].filter(i=>state.turn+duration(i)<=MAX_TURNS);
-    while(!z.project&&allowed.length&&candidates.length){
-      const i=allowed[plans.length%allowed.length];
-      const key=fields[i];
-      const c=candidates.sort((a,b)=>b[key]-a[key]).shift();
-      const active=p.dev===c.id;
-      const selected=active?p.focus:i;
-      plans.push([c.name+' · '+directions[selected][0],c.role+'<br>'+directions[selected][1]+'억 · '+duration(selected)+'턴',active,()=>{
-        p.dev=active?-1:c.id;p.focus=i;p.tease=0;
-      }]);
-    }
-    drawChoices('proposals',pageOf('devPager',plans));
-    drawChoices('focus',dev?allowed.map(i=>[directions[i][0],directions[i][1]+'억 · '+duration(i)+'턴',p.focus===i,()=>p.focus=i]):[]);
-    drawChoices('promo',dev?['비공개','선공개'].map((name,i)=>[name,i?'관심 상승 · 재화 비축':'현재 소비 유지',p.tease===i,()=>p.tease=i]):[]);
-    $('projectTitle').textContent=work?z.roster[work.id].name+' · '+(dev?'착수 예정':'개발 중')+' · '+work.due+'턴 완성':
-      plans.length?'기획안 하나를 고르면 개발합니다.':'신규 개발 가능 기획 없음';
-    $('cancelDev').hidden=!dev;
-    const ready=z.roster.filter(available).sort((a,b)=>Number(b.completed===state.turn)-Number(a.completed===state.turn)||a.last-b.last);
-    const choices=z.live?[]:ready.map(c=>{
-      const best=fields.reduce((i,k,j)=>c[k]>c[fields[i]]?j:i,0);
-      const active=p.a===c.id||p.b===c.id;
-      return [c.name+' · '+trait[best]+'형',c.last?'복각 · 2억':c.role+' · '+[4,7,12][p.edition]+'억',active,()=>{
-        if(p.a===c.id){p.a=p.b;p.b=-1}
-        else if(p.b===c.id)p.b=-1;
-        else if(p.a<0)p.a=c.id;
-        else if(p.b<0)p.b=c.id;
-      },!active&&p.b>=0];
-    });
-    drawChoices('quickLaunch',pageOf('launchPager',choices));
-    drawChoices('guarantee',b&&!z.live?[
-      ['공유 200회','교환 점수 이월',!p.rule,()=>p.rule=0],
-      ['개별 330회','배너 종료 시 초기화',!!p.rule,()=>p.rule=1]
-    ]:[]);
-    const newCount=b?b.ids.filter(i=>!z.roster[i].last).length:0;
-    drawChoices('quickEdition',!z.live&&newCount?editions.map((name,i)=>[
-      name+' · '+[4,7,12][i]+'억/명',['피로 완화','한정 수요','무료 20회'][i],p.edition===i,()=>p.edition=i
-    ]):[]);
-    const completed=z.roster.find(c=>c.completed===state.turn);
-    $('finished').textContent=completed?completed.name+' 개발 완료 · '+(z.live?'현재 픽업 종료 후 출시 가능':'출시 가능'):'';
-    $('finished').hidden=!completed;
-    $('launchTitle').textContent=b?b.ids.map((i,j)=>z.roster[i].name+' '+editions[b.type[j]]).join(' + ')+
-      ' · '+(z.live?'진행 중':'출시 예정')+' · '+Math.min(MAX_TURNS,b.start+1)+'턴 종료 · '+(b.rule?'개별 330회':'공유 200회'):
-      ready.length?'최대 2명 동시 출시 · 다시 누르면 취소합니다.':'출시 가능한 캐릭터가 없습니다. 신규 기획을 확인하세요.';
-    $('cancelLaunch').hidden=!b||!!z.live;
+    drawChoices('proposals',z.offers.map((o,i)=>{
+      const c=z.roster[o.id],top=Math.max(c.power,c.art,c.story);
+      const focus=top===c.power?'전투':top===c.art?'외형':'스토리';
+      return [c.name+' · '+o.cost+'억',editions[o.type]+(c.last?' 복각':'')+' · '+focus+' 특화<br>'+
+        (o.rule?'개별 330회':'공유 200회'),z.selected===i,()=>z.selected=i];
+    }));
+    drawChoices('hold',[['이번 턴 보류 · 0원','',!b,()=>z.selected=-1]]);
     $('pickCost').hidden=!cost&&!describe(delta);
     $('issueJump').hidden=!event||!!response;
     const receipt=state.receipt;
@@ -889,19 +770,16 @@
     }
   }
   function renderPickup(){
-    const z=state.studio,{b,dev,delta,cost}=bannerPlan();
+    const z=state.studio,{b,delta,cost}=bannerPlan();
     if(state.gameOver)return;
-    const work=z.project||dev;
     const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
-    $('devInfo').textContent=work?info(z.roster[work.id])+' · '+directions[work.focus][0]+' +15 · '+work.due+'턴 완성'+(work.tease?' · 선공개 중':''):
-      '';
-    $('pickInfo').textContent=b?(b.power>z.peak+8?'성능 격차 경고 · 신뢰 하락 및 밸런스 논란 증가':b.ids.length===2?'두 배너가 결제 예산을 공유합니다.':''):'';
-    $('pickCost').textContent='이번 턴 개발·출시비 '+cost+'억'+(describe(delta)?' · '+describe(delta):'');
+    $('pickInfo').textContent=b&&b.power>z.peak+8?'성능 격차 경고 · 밸런스 논란 위험 증가':'';
+    $('pickCost').textContent=(b?z.roster[b.id].name+' 픽업 '+cost+'억':'보류')+(describe(delta)?' · '+describe(delta):'');
     $('pickStock').textContent='계층별 평균 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
     $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
       <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 픽업 결산 후 계층별 결과가 표시됩니다.';
-    $('pickArchive').innerHTML=z.roster.filter(c=>c.ready).map(c=>`<p>${info(c)}<br>${z.live?.ids.includes(c.id)?'진행 중':c.last?'복각 '+(c.last+4)+'턴부터':'출시 대기'} · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
+    $('pickArchive').innerHTML=z.roster.filter(c=>c.last).map(c=>`<p>${info(c)}<br>최근 픽업 ${c.last}턴 · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
   }
 
   function drawEvent(){
@@ -965,7 +843,7 @@
       incidents:{fakeAd:0,review:0, ad:0, probability:0},
       lastProfit:null, lastUserDelta:null, gameOver:false
     };
-    state.tab='skillPane';
+    state.tab='history';
     $("statHelp").innerHTML=Object.values(stats).map(([name,,hint])=>name+' · '+hint).join('<br>');
     $("overlay").classList.remove("show");
     $("log").innerHTML="";
@@ -996,7 +874,7 @@
     state.issueChoices = {};
     state.selectedSkill = null;
 
-    state.pages={};
+
     prepareTurn();
     if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
@@ -1236,7 +1114,7 @@
     const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
 
     const updated=projectOps(state.caught);
-    if(launch.cost)log('제작·출시',launch.cost+'억 지출'+(launch.dev?' · '+state.studio.roster[launch.dev.id].name+' 개발 착수':''),'warn');
+    if(launch.cost)log('픽업 비용',launch.cost+'억 지출','warn');
     const pickup=runPickup(launch);
     userMod+=pickup.growth;
     const oldUsers=state.users;
@@ -1253,8 +1131,8 @@
     const profit = revenue-totalCost;
 
     const parts=[];
-    if(launch.dev)parts.push(state.studio.roster[launch.dev.id].name+' 개발 '+launch.dev.cost+'억');
-    if(launch.b)parts.push(state.studio.last.title+(launch.b.start===state.turn?' 출시 '+launch.b.cost+'억':' 픽업 진행'));
+
+    if(launch.b)parts.push(state.studio.last.title+' 픽업 '+launch.cost+'억');
     for(const e of state.issues){
       const c=state.issueChoices[e.id];
       parts.push(c.label+' '+c.cost+'억');
@@ -1322,8 +1200,8 @@
     $("log").prepend(div);
   }
 
-  $('cancelDev').onclick=()=>{state.studio.pick.dev=-1;render()};
-  $('cancelLaunch').onclick=()=>{Object.assign(state.studio.pick,{a:-1,b:-1});render()};
+
+
   $('issueJump').onclick=()=>$('eventPanel').scrollIntoView({block:'center'});
   $("ssrSlider").addEventListener("input",e=>{
     state.ssr=parseFloat(e.target.value);
