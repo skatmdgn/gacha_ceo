@@ -102,15 +102,15 @@
 
   .studio .log{height:270px}
   @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
-  .pickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .pickGrid label{color:var(--muted);font-size:12px}
-  .pickGrid select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);padding:9px 5px;font:inherit}
-  .pickGrid select:disabled{opacity:.58}
-  #pickInfo,#pickResults{padding:12px;background:#10182a;border-radius:10px}
-  #pickInfo strong,#pickResults strong,#pickCost{color:var(--cyan)}
-  summary{cursor:pointer}
-  @media(max-width:400px){.pickGrid{grid-template-columns:1fr}}
-  [hidden]{display:none!important}
+  #pickResults{padding:12px;background:#10182a;border-radius:10px}
+  #pickResults strong,#pickCost,#projectTitle{color:var(--cyan)}
+  .divider{border-top:1px solid var(--line);padding-top:13px;margin-top:14px}
+  .plans.tight{margin-top:0}
+  .tight .plan{padding:7px 3px}
+  .pager{flex-shrink:0;display:flex;gap:5px;align-items:center;color:var(--muted);font-size:12px}
+  .pager button{padding:7px 10px}
+  .plan[aria-pressed=true] strong:before{content:"✓ "}
+  #pickArchive{max-height:240px;overflow:auto}
   .wrap{max-width:1110px;padding:18px}
   h1{font-size:clamp(23px,3vw,34px)}
   .grid{align-items:start;grid-template-columns:1.2fr 1fr}
@@ -125,9 +125,6 @@
   .line{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .line strong{font-size:21px}
   .line button{font-size:12px;padding:5px 10px}
-  .fold>summary{font-size:15px;font-weight:700;color:#e1e9ff;padding:5px 0}
-  .fold[open]>summary{margin-bottom:9px;color:var(--cyan)}
-  .fold+.fold{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
   .skill:not(.selected):not(:focus-visible) span:not(.penalty){display:none}
   .skill span{margin-top:3px}
   .skill{padding:10px;font-size:14px;word-break:keep-all}
@@ -221,63 +218,47 @@
         <div class="line"><h2 class="sectionTitle">2. 캐릭터 출시</h2><button id="cancelLaunch" class="secondary">출시 취소</button></div>
         <div id="finished" class="good"></div>
         <div id="launchTitle"></div>
+        <div id="launchPager" class="pager"></div>
         <div id="quickLaunch" class="plans"></div>
         <div id="quickEdition" class="plans"></div>
+        <div id="guarantee" class="plans"></div>
+        <div id="pickInfo" class="rules"></div>
+        <div class="line divider"><h2 class="sectionTitle">캐릭터 제작실</h2><button id="cancelDev" class="secondary">기획 취소</button></div>
+        <div class="line"><span id="projectTitle" class="rules"></span><div id="devPager" class="pager"></div></div>
+        <div id="proposals" class="plans"></div>
+        <div id="focus" class="plans"></div>
+        <div id="promo" class="plans"></div>
+        <div id="devInfo" class="rules"></div>
         <div id="pickCost" class="rules"></div>
-        <details class="fold" id="development" style="margin-top:10px">
-          <summary id="projectTitle">캐릭터 제작실 · 신규 기획안</summary>
-          <div class="line"><span class="muted">기획안 선택 시 비공개 개발</span><button id="cancelDev" class="secondary">기획 취소</button></div>
-          <div class="plans" id="proposals"></div>
-          <details class="rules"><summary>직접 기획 · 전체 후보와 사전 홍보</summary>
-        <div class="pickGrid"><label>신규 기획<select id="pick-dev"></select></label><label>개발 방향<select id="pick-focus"></select></label><label>사전 홍보<select id="pick-tease"></select></label></div>
-        <div class="rules" id="devInfo"></div>
-</details>
-        </details>
-        <details class="fold" id="advanced">
-          <summary>상세 편성 · 복각, 동시 픽업, 천장</summary>
-        <div class="pickGrid"><label>메인 배너<select id="pick-a"></select></label><label>동시 배너<select id="pick-b"></select></label><label>신규 등급<select id="pick-edition"></select></label><label>천장 정책<select id="pick-rule"></select></label></div>
-        <div class="rules" id="pickInfo"></div>
-        <div class="rules" id="pickStock"></div>
-        <details class="rules"><summary>출시 규칙과 보유율</summary>
-          결산 시 착수·출시합니다. 2턴 동안 배너와 출시 시점의 SSR 확률을 고정합니다. 마지막 턴은 1턴만 진행합니다. 복각은 종료 4턴 후부터 2억입니다.<br>
-          공유형은 뽑기당 1점, 200점마다 해당 캐릭터 1명 추가 지급. 잔여 점수는 다음 공유형으로 이월합니다. 개별형은 대상 미획득 시 330번째에 확정, 획득 또는 배너 종료 시 초기화됩니다.<br>
-          기념 픽업은 개막 때 무료 20회를 지급합니다. 선공개하면 개발 중 소비가 줄고 완성 턴 관심이 오릅니다. 연속 한정·기념 출시는 과금 피로를 높입니다. 동시 배너는 예산을 공유합니다.<br>
-          보유율은 무과금 / 소과금 / 중과금 / 핵과금 순입니다.
-          <div id="pickArchive"></div>
-        </details>
-
-        </details>
       </section>
     </div>
     <aside class="studio">
       <section class="panel">
-        <details class="fold" id="skillDrawer"><summary>3. <span id="skillTitle">운영 스킬 선택</span> · 턴당 1개</summary>
+        <div id="tabs" class="plans tight"></div>
+        <div id="skillPane">
+        <h2 class="sectionTitle" style="margin-top:14px">3. <span id="skillTitle">운영 스킬 선택</span> · 턴당 1개</h2>
         <p class="rules">선택하면 효과가 보이고 다시 누르면 취소됩니다. 무료 스킬은 자주 쓸수록 불이익이 커집니다.</p>
         <div class="skillGrid" id="skills"></div>
         <div class="statusLine" id="incidentStatus"></div>
 
-        </details>
-      </section>
-      <section class="panel dashboard">
-        <h2 class="sectionTitle">운영 상태</h2>
-        <div class="rules">현재 점수 → 예상 점수 (변화량) · 100점 기준입니다. 예상 변화는 적발 여부에 따라 달라질 수 있습니다.</div>
-        <div id="meters"></div>
-
-        <details class="rules"><summary>운영 상태 자세히 보기</summary>
-          <div id="opsPreview"></div><div id="statHelp"></div>
-        <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
-        매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
-        SSR 확률이 낮으면 과금 피로가 쌓이기 쉽고, 높으면 신뢰 회복에 도움이 됩니다. 개발팀이 지치면 기술 부채가 쌓일 수 있습니다. 운영 스킬은 매 턴 하나만 선택할 수 있습니다.</details>
-</details>
-      </section>
-      <section class="panel ledger">
-        <details class="fold" id="report"><summary>경영 보고서</summary>
-        <h2 class="sectionTitle">유저 구성과 매출</h2>
+        </div>
+        <div id="report" hidden>
+        <h2 class="sectionTitle" style="margin-top:14px">유저 구성과 매출</h2>
         <table><thead><tr><th>계층</th><th>인원</th><th>매출</th><th>비중</th></tr></thead><tbody id="audience"></tbody></table>
         <div class="rules" id="flows"></div>
         <div class="rules" id="pickResults"></div>
-</details>
-        <details class="fold" id="history"><summary>운영 로그</summary><div class="log" id="log"></div></details>
+        <div class="rules" id="pickStock"></div>
+        <div class="rules" id="pickArchive"></div>
+        <div class="rules">보유율 순서 · 무과금 / 소과금 / 중과금 / 핵과금</div>
+        <div class="rules" id="statHelp"></div>
+        <div class="rules" id="opsPreview"></div>
+        </div>
+        <div id="history" hidden><div class="log" id="log"></div></div>
+      </section>
+      <section class="panel dashboard">
+        <h2 class="sectionTitle">운영 상태</h2>
+        <div class="rules">현재 점수 → 예상 점수 (변화량) · 100점 기준</div>
+        <div id="meters"></div>
       </section>
       <button class="secondary" id="restartBtn">새 게임</button>
     </aside>
@@ -792,16 +773,36 @@
     if(['odds','floor','translation'].includes(e.id))return 1+state.ops.load/40;
     return 1;
   }
-  // 빠른 선택도 상세 설정과 같은 입력을 사용한다. 화면 갱신은 난수를 소비하지 않는다.
+  // 카드 이동은 선택과 난수에 영향을 주지 않는다.
+  function pageOf(id,rows){
+    const bar=$(id),count=Math.ceil(rows.length/3);
+    const page=state.pages[id]||0;
+    bar.innerHTML='';
+    bar.hidden=count<=1;
+    if(count<=1)return rows;
+    for(const [label,step] of [['이전',-1],['다음',1]]){
+      const btn=document.createElement('button');
+      btn.className='secondary';
+      btn.textContent=label;
+      btn.onclick=()=>{state.pages[id]=(page+count+step)%count;render()};
+      bar.appendChild(btn);
+      if(step<0){
+        const position=document.createElement('span');
+        position.textContent=(page+1)+'/'+count;
+        bar.appendChild(position);
+      }
+    }
+    return rows.slice(page*3,page*3+3);
+  }
   function drawChoices(id,rows){
     const box=$(id);
     box.innerHTML="";
     box.hidden=!rows.length;
-    for(const [title,note,active,apply] of rows){
+    for(const [title,note,active,apply,disabled] of rows){
       const button=document.createElement('button');
-      button.className='plan';
+      button.className='plan';button.disabled=!!disabled;
       button.setAttribute('aria-pressed',!!active);
-      button.innerHTML=`<strong>${title}</strong><span>${note}</span>`;
+      button.innerHTML=`<strong>${title}</strong>`+(note?`<span>${note}</span>`:'');
       button.onclick=()=>{apply();render()};
       box.appendChild(button);
     }
@@ -823,35 +824,47 @@
       ['균형 유지','기본 확률',state.ssr===.07,()=>state.ssr=.07],
       ['유저 확대','유입 중심',state.ssr===.09,()=>state.ssr=.09]
     ]);
+    const panes=['skillPane','report','history'];
+    panes.forEach(id=>$(id).hidden=state.tab!==id);
+    drawChoices('tabs',panes.map((id,i)=>[['운영 스킬','경영 보고서','운영 로그'][i],'',state.tab===id,()=>state.tab=id]));
     const work=z.project||dev;
     const trait=['전투','비주얼','서사'],fields=['power','art','story'];
     const candidates=z.roster.filter(c=>!c.ready);
     const plans=[];
-    if(!z.project)directions.forEach(([name,fee,time],i)=>{
-      const duration=time+Number(state.ops.load>=70);
-      if(!candidates.length||state.turn+duration>MAX_TURNS)return;
+    const duration=i=>directions[i][2]+Number(state.ops.load>=70);
+    const allowed=[0,1,2].filter(i=>state.turn+duration(i)<=MAX_TURNS);
+    while(!z.project&&allowed.length&&candidates.length){
+      const i=allowed[plans.length%allowed.length];
       const key=fields[i];
       const c=candidates.sort((a,b)=>b[key]-a[key]).shift();
-      const active=p.dev===c.id&&p.focus===i;
-      plans.push([c.name+' · '+name,c.role+'<br>'+fee+'억 · '+duration+'턴',active,()=>{
+      const active=p.dev===c.id;
+      const selected=active?p.focus:i;
+      plans.push([c.name+' · '+directions[selected][0],c.role+'<br>'+directions[selected][1]+'억 · '+duration(selected)+'턴',active,()=>{
         p.dev=active?-1:c.id;p.focus=i;p.tease=0;
       }]);
-    });
-    drawChoices('proposals',plans);
+    }
+    drawChoices('proposals',pageOf('devPager',plans));
+    drawChoices('focus',dev?allowed.map(i=>[directions[i][0],directions[i][1]+'억 · '+duration(i)+'턴',p.focus===i,()=>p.focus=i]):[]);
+    drawChoices('promo',dev?['비공개','선공개'].map((name,i)=>[name,i?'관심 상승 · 재화 비축':'현재 소비 유지',p.tease===i,()=>p.tease=i]):[]);
     $('projectTitle').textContent=work?z.roster[work.id].name+' · '+(dev?'착수 예정':'개발 중')+' · '+work.due+'턴 완성':
-      plans.length?'캐릭터 제작실 · 신규 기획안':'신규 개발 가능 기획 없음';
-    $('cancelDev').hidden=p.dev<0||!!z.project;
+      plans.length?'기획안 하나를 고르면 개발합니다.':'신규 개발 가능 기획 없음';
+    $('cancelDev').hidden=!dev;
     const ready=z.roster.filter(available).sort((a,b)=>Number(b.completed===state.turn)-Number(a.completed===state.turn)||a.last-b.last);
-    const featured=ready.slice(0,3);
-    if(p.a>=0&&!featured.some(c=>c.id===p.a)&&availableId(p.a))featured[featured.length-1]=z.roster[p.a];
-    const choices=z.live?[]:featured.map(c=>{
+    const choices=z.live?[]:ready.map(c=>{
       const best=fields.reduce((i,k,j)=>c[k]>c[fields[i]]?j:i,0);
-      const active=p.a===c.id;
-      return [c.name+' · '+trait[best]+'형',c.last?'복각 · 2억':c.role,active,()=>{
-        p.a=active?-1:c.id;if(p.a===p.b||p.a<0)p.b=-1;
-      }];
+      const active=p.a===c.id||p.b===c.id;
+      return [c.name+' · '+trait[best]+'형',c.last?'복각 · 2억':c.role+' · '+[4,7,12][p.edition]+'억',active,()=>{
+        if(p.a===c.id){p.a=p.b;p.b=-1}
+        else if(p.b===c.id)p.b=-1;
+        else if(p.a<0)p.a=c.id;
+        else if(p.b<0)p.b=c.id;
+      },!active&&p.b>=0];
     });
-    drawChoices('quickLaunch',choices);
+    drawChoices('quickLaunch',pageOf('launchPager',choices));
+    drawChoices('guarantee',b&&!z.live?[
+      ['공유 200회','교환 점수 이월',!p.rule,()=>p.rule=0],
+      ['개별 330회','배너 종료 시 초기화',!!p.rule,()=>p.rule=1]
+    ]:[]);
     const newCount=b?b.ids.filter(i=>!z.roster[i].last).length:0;
     drawChoices('quickEdition',!z.live&&newCount?editions.map((name,i)=>[
       name+' · '+[4,7,12][i]+'억/명',['피로 완화','한정 수요','무료 20회'][i],p.edition===i,()=>p.edition=i
@@ -861,7 +874,7 @@
     $('finished').hidden=!completed;
     $('launchTitle').textContent=b?b.ids.map((i,j)=>z.roster[i].name+' '+editions[b.type[j]]).join(' + ')+
       ' · '+(z.live?'진행 중':'출시 예정')+' · '+Math.min(MAX_TURNS,b.start+1)+'턴 종료 · '+(b.rule?'개별 330회':'공유 200회'):
-      ready.length?'캐릭터를 고르면 이번 턴에 출시합니다. 선택하지 않으면 쉽니다.':'출시 가능한 캐릭터가 없습니다. 신규 기획을 확인하세요.';
+      ready.length?'최대 2명 동시 출시 · 다시 누르면 취소합니다.':'출시 가능한 캐릭터가 없습니다. 신규 기획을 확인하세요.';
     $('cancelLaunch').hidden=!b||!!z.live;
     $('pickCost').hidden=!cost&&!describe(delta);
     $('issueJump').hidden=!event||!!response;
@@ -876,42 +889,13 @@
     }
   }
   function renderPickup(){
-    const z=state.studio,p=z.pick,{b,dev,delta,cost}=bannerPlan();
+    const z=state.studio,{b,dev,delta,cost}=bannerPlan();
     if(state.gameOver)return;
-    const option=(id,label)=>[id,label];
-    const select=(key,options,disabled=false)=>{
-      const el=$('pick-'+key);
-      el.innerHTML=options.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
-      el.value=p[key];el.disabled=disabled||state.gameOver;
-      el.onchange=()=>{
-        p[key]=Number(el.value);
-        if(p.a===p.b||p.a<0)p.b=-1;
-        renderPickup();renderStudio();renderDesk();
-      };
-    };
-    const ready=z.roster.filter(available),names=c=>option(c.id,c.name+(c.last?' · 복각 '+editions[c.edition]:' · 신규'));
-    const locked=!!z.live;
-    if(locked){
-      p.a=b.ids[0];p.b=b.ids[1]??-1;p.rule=b.rule;
-      p.edition=b.type[b.ids.findIndex(i=>!z.roster[i].last)]??b.type[0];
-    }
-    if(z.project){p.focus=z.project.focus;p.tease=Number(z.project.tease)}
-    const list=(a)=>a.map((t,i)=>option(i,t));
-    select('dev',[[-1,z.project?'개발 중':'개발 안 함'],...z.roster.filter(c=>!c.ready&&c.id!==z.project?.id).map(c=>option(c.id,c.name+' · '+c.role))],!!z.project||state.turn===MAX_TURNS);
-    select('focus',list(directions.map(([name,cost,t])=>name+' · '+cost+'억 / '+(t+Number(state.ops.load>=70))+'턴')),p.dev<0);
-    select('tease',list(['비공개 개발','선공개 · 재화 비축']),p.dev<0);
-    select('a',[[-1,locked?'진행 중':'픽업 휴식'],...ready.map(names)],locked);
-    select('b',[[-1,'단독 픽업'],...ready.filter(c=>c.id!==p.a).map(names)],locked||p.a<0);
-    select('edition',list(['일반 · 4억','한정 · 7억','기념 · 12억']),locked||!b?.ids.some(i=>!z.roster[i].last));
-    select('rule',list(['200회 공유 교환','330회 개별 보장']),locked||!b);
     const work=z.project||dev;
     const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
     $('devInfo').textContent=work?info(z.roster[work.id])+' · '+directions[work.focus][0]+' +15 · '+work.due+'턴 완성'+(work.tease?' · 선공개 중':''):
-      p.dev>=0?'남은 기간이 부족해 착수하지 않습니다.':'완성 캐릭터 '+ready.length+'명 · 개발팀이 지치면 개발이 늦어집니다';
-    $('pickInfo').innerHTML=b?`<strong>${b.ids.map((id,k)=>z.roster[id].name+' ['+editions[b.type[k]]+']').join(' + ')}</strong>
-      <br>${b.start}~${Math.min(b.start+1,MAX_TURNS)}턴 · ${b.rule?'개별 330회':'공유 200회'}
-      ${b.ids.map(id=>'<br>'+info(z.roster[id])).join('')}
-      ${b.power>z.peak+8?'<br>성능 격차 경고 · 신뢰 하락 및 밸런스 논란 증가':''}`:'픽업 공백기 · 무료권을 비축합니다.';
+      '';
+    $('pickInfo').textContent=b?(b.power>z.peak+8?'성능 격차 경고 · 신뢰 하락 및 밸런스 논란 증가':b.ids.length===2?'두 배너가 결제 예산을 공유합니다.':''):'';
     $('pickCost').textContent='이번 턴 개발·출시비 '+cost+'억'+(describe(delta)?' · '+describe(delta):'');
     $('pickStock').textContent='계층별 평균 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
@@ -981,7 +965,7 @@
       incidents:{fakeAd:0,review:0, ad:0, probability:0},
       lastProfit:null, lastUserDelta:null, gameOver:false
     };
-    for(const id of ["skillDrawer","report","history","development","advanced"])$(id).open=false;
+    state.tab='skillPane';
     $("statHelp").innerHTML=Object.values(stats).map(([name,,hint])=>name+' · '+hint).join('<br>');
     $("overlay").classList.remove("show");
     $("log").innerHTML="";
@@ -1012,9 +996,7 @@
     state.issueChoices = {};
     state.selectedSkill = null;
 
-    $('skillDrawer').open=false;
-    $('development').open=false;
-    $('advanced').open=false;
+    state.pages={};
     prepareTurn();
     if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
