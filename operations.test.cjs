@@ -19,7 +19,7 @@ let seed=5751;
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const game=vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, `
   return {get s(){return state},init,settleTurn,projectOps,settleAudience,events,stats,
-    skillDefs,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
+    skillDefs,repeatPenalty,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
 })();`),{document,Math:math});
 const {init,settleTurn,events,stats,skillDefs,sum,settleAudience}=game;
 assert.equal(game.s.users,2000000);
@@ -27,8 +27,16 @@ assert.equal(sum(game.s.audience.sales),1e10);
 assert.equal(game.s.issues.length,0);
 assert.equal(nodes.nextTurn.disabled,false);
 assert.equal(nodes.policy,undefined);
-assert.equal(nodes.skills.children.length,9);
+assert.equal(nodes.skills.children.length,10);
 const choose=id=>nodes.skills.children[skillDefs.findIndex(s=>s.id===id)].onclick();
+assert.deepEqual(Array.from(skillDefs,x=>x.cost),[0,0,0,0,2,3,5,5,8,15]);
+assert(html.indexOf('id="season"')<html.indexOf('1. 이번 턴 SSR 확률'));
+const audit=skillDefs.findIndex(x=>x.id==='audit');
+for(let i=0;i<2;i++){
+  game.s.issues=[];choose('audit');settleTurn();
+}
+assert(nodes.skills.children[audit].disabled);
+init();
 choose('community');choose('gift');
 assert.equal(game.s.selectedSkill,'gift');
 choose('gift');assert.equal(game.s.selectedSkill,null);
@@ -118,7 +126,7 @@ game.s.ops.load=65;
 assert(game.projectOps().debt>game.s.ops.debt);
 init();
 const plan=game.s.plan;
-for(const [id,cost] of [[null,0],['qa',3],['gift',4],['rest',2],['maintenance',5],['audit',5],['showcase',15]]){
+for(const [id,cost] of [[null,0],['qa',0],['gift',0],['rest',0],['maintenance',0],['audit',5],['showcase',15]]){
   init();game.s.plan=plan;game.s.selectedSkill=id;
   const prediction=game.projectOps();
   if(id==='showcase'){
@@ -128,7 +136,7 @@ for(const [id,cost] of [[null,0],['qa',3],['gift',4],['rest',2],['maintenance',5
   settleTurn();
   assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-(27+cost)*1e8);
   assert.deepEqual(game.s.ops,prediction);
-  if(id&&id!=='showcase')assert(!skillDefs.find(s=>s.id===id).uses);
+  if(id&&cost===0)assert(!skillDefs.find(s=>s.id===id).uses);
 }
 for(const e of events)for(const c of e.options){
   init();game.s.turn=15;game.s.issues=[e];
@@ -140,6 +148,27 @@ for(const e of events)for(const c of e.options){
   assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-(27+c.cost)*1e8);
   if(c.next)assert.equal(game.s.issues[0].id,c.next);
 }
+for(const skill of skillDefs.filter(x=>!x.cost)){
+  init();
+  for(const [history,n] of [[[],0],[[skill.id,null,null],1],[[skill.id,null,skill.id],2],[[skill.id,null,null,null],0]]){
+    game.s.skillHistory=history;
+    const penalty=game.repeatPenalty(skill);
+    assert.equal(!!penalty.text,!!n);
+    if(skill.id==='qa')assert.equal(penalty.ops.trust,-8*n);
+    if(skill.id==='rest')assert.equal(penalty.ops.buzz,-6*n);
+    if(skill.id==='maintenance')assert.equal(penalty.u,-.02*n);
+    if(skill.id==='gift')assert.equal(penalty.r,-.05*n);
+  }
+}
+init();
+const random=math.random;
+math.random=()=>.01;
+for(let i=0;i<3;i++){
+  game.s.selectedSkill='fakeAd';game.s.issues=[];settleTurn();
+}
+assert.equal(game.s.warnings,1);
+assert.equal(game.s.incidents.fakeAd,0);
+math.random=random;
 let turns=0;
 for(let n=0;n<2000;n++){
   init();
