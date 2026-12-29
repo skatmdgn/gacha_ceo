@@ -149,6 +149,8 @@
           <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
         </div>
         <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
+        <div class="rules"><span class="warn">SSR 확률을 두 턴 연속 큰 폭으로 바꾸면 확률 조작 의심을 받을 수 있습니다.</span> 의심이 3회 쌓이면 정부 경고를 1회 받습니다.</div>
+        <div class="statusLine"><span class="pill" id="probabilityStatus" aria-live="polite"></span></div>
       </section>
 
       <section class="panel pickup" style="margin-top:14px">
@@ -780,7 +782,7 @@
     {id:"maintenance", name:"서버 정비", cost:0, ops:{debt:-15,load:3}, repeat:{trust:-3}, loss:{u:-.02}, reason:"잦은 점검으로 이탈"},
     {id:"audit", name:"외부 감사", cost:5, uses:2, ops:{risk:-14,trust:2}},
     // https://www.asa.org.uk/news/don-t-hate-the-player-hate-the-game-play-misleading-gameplay-in-videogame-ads.html
-    {id:"fakeAd", name:"가짜 플레이 광고", cost:3, uses:3, ops:{buzz:9,risk:12,trust:-4}, u:[.06,.10], r:[-.04,-.02], text:"실제 게임과 다른 광고로 유입 증가"}
+    {id:"fakeAd", name:"가짜 플레이 광고", cost:3, uses:3, ops:{buzz:9,risk:12,trust:-4}, u:[.06,.10], r:[-.04,-.02], text:"실제 게임과 다른 광고 · 적발 위험"}
   ].sort((a,b)=>a.cost-b.cost);
 
   const price=s=>s.cost?s.cost+'억':'0원';
@@ -935,7 +937,7 @@
       const growth=s.u?`<span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 객단가 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>`:"";
       const remaining=s.uses?`남은 횟수 ${left}/${s.uses}`:"무제한";
       const penalty=repeatPenalty(s);
-      const notice=s.id==='fakeAd'?`적발 ${(fakeAdRisk()*100).toFixed(1)}% · 유저 -15% · 객단가 -10%`:penalty.text;
+      const notice=penalty.text;
       btn.innerHTML=`<strong>${s.name} · ${price(s)}</strong>${growth}
         <span>${describe(s.ops)}</span><span>${s.text?s.text+" · ":""}${remaining}</span>
         ${notice?'<span class="penalty">'+notice+'</span>':s.repeat?'<span>반복 시 · '+repeatPenalty(s,true).text+'</span>':''}`;
@@ -948,11 +950,11 @@
   }
 
   function renderIncidents(){
+    $("probabilityStatus").textContent=`확률 조작 의심 ${state.incidents.probability}/3`;
     $("incidentStatus").innerHTML = `
       <span class="pill">리뷰 조작 적발 ${state.incidents.review}/3</span>
       <span class="pill">뒷광고 적발 ${state.incidents.ad}/3</span>
       <span class="pill">허위 광고 적발 ${state.incidents.fakeAd}/3</span>
-      <span class="pill">확률 조작 의심 ${state.incidents.probability}/3</span>
     `;
   }
 
