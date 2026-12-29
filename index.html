@@ -138,6 +138,29 @@
   .meter{padding:9px}
   .meter small{display:none}
   .kpi{scroll-margin-top:12px}
+  .release.jackpot .verdict strong:before{content:"★ ";font-size:.68em}
+  #occasion{font-size:12px;color:var(--cyan);margin-top:8px}
+  .modal{max-height:95vh;overflow:auto}
+  .release{--accent:var(--cyan);text-align:left;padding:14px;margin:0 0 12px;border-radius:12px;border:1px solid var(--accent);background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 14%,#10182a),#10182a)}
+  .release.jackpot{--accent:#ffd269}
+  .release.hit{--accent:#4ade80}
+  .release.miss{--accent:#ffae78}
+  .release.flop{--accent:#ff809a}
+  .verdict{display:flex;align-items:center;gap:15px}
+  .verdict strong{font-size:32px;letter-spacing:-1px;color:var(--accent);white-space:nowrap}
+  .verdict span,.breakdown{word-break:keep-all;display:block;font-size:13px;color:#ced9ee;margin-top:4px}
+  .gain{margin-left:auto;text-align:right}
+  .gain b{font-size:24px;color:var(--accent)}
+  .breakdown{border-top:1px solid #ffffff24;padding-top:8px;margin-top:10px;word-break:keep-all}
+  @media(max-width:560px){
+    .verdict{flex-wrap:wrap;gap:8px;font-size:13px}
+    .verdict strong{font-size:26px}
+    .verdict>div:not(.gain){flex:1;min-width:0;word-break:keep-all}
+    .verdict span,.breakdown{font-size:12px}
+    .gain{width:100%;display:flex;justify-content:space-between;align-items:center}
+    .gain b{font-size:20px}
+    .release{padding:10px}
+  }
   #receipt{border-left:3px solid var(--cyan);margin-bottom:12px}
 
   .actionBar>div{min-width:0}
@@ -221,6 +244,7 @@
       <section class="panel pickup" style="margin-top:14px">
         <h2 class="sectionTitle">2. 캐릭터 출시</h2>
         <div class="rules">한 명을 고르고 ‘턴 결산하기’를 누르면 출시됩니다. 천장이 낮을수록 더 적은 횟수로 캐릭터를 확정 획득할 수 있습니다.</div>
+        <div id="occasion"></div>
         <div id="proposals" class="plans"></div>
         <div id="hold" class="plans"></div>
         <div id="pickInfo" class="rules"></div>
@@ -269,6 +293,7 @@
   <div class="modal">
     <h2 id="endTitle">게임 종료</h2>
     <p id="endDesc"></p>
+    <div id="finalRelease"></div>
     <div class="resultBox">
       <div class="mini"><b>누적 순이익</b><span id="endProfit"></span></div>
       <div class="mini"><b>최종 유저</b><span id="endUsers"></span></div>
@@ -603,10 +628,26 @@
     ['윤슬','심해 잠수사',83,78,89],['루미','등대지기',78,84,91]
   ];
   const editions=['일반','한정','기념'];
+  // 한정 분리, 기념 무료 뽑기, 복귀 행사, 팬 창작전 참고. 주기와 효과는 게임용 설정.
+  // https://genshin.hoyoverse.com/en/news/detail/168308
+  // https://www.arknights.global/news/2371
+  // https://genshin.hoyoverse.com/m/en/news/detail/7489
+  // https://nikke-en.com/events/3rdcreatorcontestvoting/
+  const festivalEvery=5, cooldown=[4,8,10];
+  function specialty(c){
+    const top=Math.max(c.power,c.art,c.story);
+    return top===c.power?'전투':top===c.art?'외형':'스토리';
+  }
+  const talents={
+    전투:{label:'고액 결제 유저 선호',effect:'도전 모드로 중·핵과금 뽑기 수요 증가'},
+    외형:{label:'소액 결제 유저 선호',effect:'팬아트 확산으로 시장 관심도 상승'},
+    스토리:{label:'무료 유저 선호',effect:'캐릭터 외전으로 신규 유저 유입'}
+  };
   function newStudio(){
-    return {offers:[],selected:-1,peak:80,streak:0,last:null,
+    const types=designs.map((_,i)=>i<2?2:i<7?1:0);
+    return {inactive:0,offers:[],selected:-1,peak:80,streak:0,last:null,
       roster:designs.map(([name,role,power,art,story],id)=>({id,name,role,power,art,story,
-        last:0,edition:0,owned:[0,0,0,0]})),
+        last:0,edition:types.splice(Math.floor(Math.random()*types.length),1)[0],owned:[0,0,0,0]})),
       // 각 계층의 대표 표본. 무료권·교환 잔액·개별 실패 횟수를 따로 보관한다.
       samples:tiers.map((_,i)=>Array.from({length:80},(_,j)=>({
         tickets:(j*7)%50,points:0,miss:0,copies:{},budget:.6+(j%17)/20
@@ -614,14 +655,18 @@
   }
   function prepareTurn(){
     const z=state.studio;
-    // 직전 턴의 세 후보와 복각 대기 중인 캐릭터는 제외한다.
-    const pool=z.roster.filter(c=>(!c.last||state.turn>=c.last+4)&&!z.offers.some(o=>o.id===c.id));
+    const pool=z.roster.filter(c=>(!c.last||state.turn>=c.last+cooldown[c.edition])&&
+      !z.offers.some(o=>o.id===c.id));
     z.selected=-1;
-    z.offers=editions.map((_,index)=>{
-      const [c]=pool.splice(Math.floor(Math.random()*pool.length),1);
-      const type=c.last?c.edition:index;
-      return {id:c.id,type,rule:Math.floor(Math.random()*2),power:c.power,
-        limited:type!==0,cost:c.last?2:[4,7,12][type]};
+    const slots=state.turn%festivalEvery===0?[0,1,2]:[0,1,0];
+    z.offers=slots.map(slot=>{
+      // 한정 전원이 대기 중이면 일반 기획안으로 채운다.
+      const type=pool.some(c=>c.edition===slot)?slot:0;
+      const options=pool.filter(c=>c.edition===type);
+      const c=options[Math.floor(Math.random()*options.length)];
+      pool.splice(pool.indexOf(c),1);
+      return {id:c.id,type,rule:Math.floor(Math.random()*2),power:c.power,focus:specialty(c),
+        limited:type===1,cost:c.last?[2,5,8][type]:[4,7,12][type]};
     }).sort((a,b)=>a.cost-b.cost);
   }
   function bannerPlan(){
@@ -633,7 +678,9 @@
     if(b){
       change('buzz',b.type===2?14:6);
       change('load',4);
-      change('fatigue',b.limited?6+z.streak*4:-2);
+      change('fatigue',b.limited?6+z.streak*4:b.type===2?-8:-2);
+      if(b.type===2)change('trust',4);
+      if(b.focus==='외형')change('buzz',markets.indexOf(market())===2?10:5);
       if(b.rule){change('risk',5);change('trust',-2)}
       else change('trust',2);
       if(b.power>z.peak+8){change('trust',-6);change('fatigue',6)}
@@ -673,21 +720,19 @@
     if(b){
       b.creep=b.power>z.peak+8;
       z.peak=Math.max(z.peak,b.power);
-      c.edition=b.type;
       c.heat=rand(-.16,.16);
-      log('출시 반응',c.name+' '+(c.heat>.08?'기대 이상':c.heat<-.08?'기대 이하':'예상 범위'),'good');
     }
     z.streak=b?.limited?z.streak+1:0;
     z.samples.forEach((group,i)=>{
       const score=b?attraction(c,i,b):0;
-      if(!i&&b)growth=(score-.5)*.05;
+      if(!i&&b)growth=(score-.5)*.05+(b.focus==='스토리'?.035:0);
       let money=0,tickets=0,copies=0;
       for(const v of group){
         v.tickets=Math.min(300,v.tickets+12+(b?.type===2?20:0)+(state.selectedSkill==="gift"?10:0));
         if(!b)continue;
         const budget=Math.round([0,12,62,240][i]*v.budget);
         const prior=v.copies[c.id]||0,cap=i===3?6:1;
-        const wanted=Math.round([30,42,100,285][i]*v.budget*score*(b.limited?1.12:1));
+        const wanted=Math.round([30,42,100,285][i]*v.budget*score*(b.limited?1.12:1)*(b.focus==='전투'&&i>=2?1.18:1));
         const max=Math.min(wanted,v.tickets+budget);
         let used=0,buy=0;
         while(used+buy<max&&(v.copies[c.id]||0)<cap){
@@ -705,11 +750,28 @@
     });
     if(b){
       const title=c.name;
-      z.last={title,id:c.id,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
-      log('출시 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
+      z.last={title,type:b.type,focus:b.focus,id:c.id,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
+      log('뽑기 현황 · '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
       c.last=state.turn;
     }
     return {growth,effects};
+  }
+  // 출시하지 않은 경우와 같은 사건·스킬·시장 조건으로 비교한다. 실제 결산에는 더하지 않는다.
+  function assessRelease(last,cost,actual,baseline,returned){
+    const sales=sum(actual.sales)-sum(baseline.sales);
+    const users=sum(actual.counts)-sum(baseline.counts);
+    const net=sales-cost-users*3000;
+    const [grade,tone]=net>=25*EOK?['대박','jackpot']:net>=12*EOK?['흥행','hit']:
+      net>=2*EOK?['흑자','positive']:
+      net>=0?['본전','even']:net>-4*EOK?['부진','miss']:['쪽박','flop'];
+    return {title:last.title,focus:last.focus,type:last.type,grade,tone,net,sales,users,cost,returned};
+  }
+  function bringBack(audience,inactive){
+    const count=Math.min(Math.floor(inactive*.3),Math.max(0,MARKET_CAP-sum(audience.counts)));
+    // 복귀 유저는 무료로 재시작하고 다음 턴부터 계층 이동에 참여한다.
+    audience.counts[0]+=count;
+    audience.joins+=count;
+    return count;
   }
   function bannerWeight(e){
     const z=state.studio,last=z.last;
@@ -735,6 +797,20 @@
     }
   }
 
+  function signedMoney(value){
+    if(Math.abs(value)<EOK*.05)return value===0?'0원':(value>0?'+':'−')+Math.round(Math.abs(value)/10000)+'만';
+    return (value>0?'+':'')+eok(value);
+  }
+  function releasePanel(r){
+    if(!r)return '';
+    const reactions={jackpot:'이번 출시로 순이익이 크게 늘었어요!',hit:'출시비를 회수하고도 남았어요.',positive:'출시로 이익을 냈어요.',even:'비용을 가까스로 회수했어요.',
+      miss:'출시로 손해를 봤어요.',flop:'출시 손실이 컸어요.'};
+    return `<div class="release ${r.tone}">
+      <div class="verdict"><strong>${r.grade}</strong><div><b>${r.title} · ${editions[r.type]} · ${r.focus} 특화</b>
+      <span>${reactions[r.tone]}</span></div><div class="gain"><span>보류 대비 순이익</span><b>${signedMoney(r.net)}</b></div></div>
+      <div class="breakdown">매출 차이 ${signedMoney(r.sales)} · 출시비 ${eok(r.cost)} · 운영비 차이 ${signedMoney(r.users*3000)} · 유저 ${r.users>0?'+':''}${people(r.users)}명${r.type===2?' · 복귀 '+people(r.returned)+'명':''}</div>
+    </div>`;
+  }
   function renderDesk(){
     if(state.gameOver)return;
     const z=state.studio,{b,cost,delta}=bannerPlan();
@@ -754,10 +830,10 @@
     const panes=['skillPane','report','history'];
     panes.forEach(id=>$(id).hidden=state.tab!==id);
     drawChoices('tabs',panes.map((id,i)=>[['운영 스킬','경영 보고서','운영 로그'][i],'',state.tab===id,()=>state.tab=id]));
+    const until=festivalEvery-state.turn%festivalEvery;
+    $('occasion').textContent=until===festivalEvery?'기념 캐릭터 출시 기회 · 이번 턴만':'다음 기념 행사 · '+(state.turn+until)+'턴';
     drawChoices('proposals',z.offers.map((o,i)=>{
-      const c=z.roster[o.id],top=Math.max(c.power,c.art,c.story);
-      const [focus,audience]=top===c.power?['전투','중·핵과금 유저 선호']:
-        top===c.art?['외형','소과금 유저 선호']:['스토리','무과금 유저 선호'];
+      const c=z.roster[o.id],focus=o.focus,audience=talents[focus].label;
       const rule=o.rule?'높은 천장':'낮은 천장';
       return [c.name+' · '+o.cost+'억',editions[o.type]+(c.last?' 재출시':'')+' · '+focus+' 특화'+
         '<span>'+audience+'</span><span class="ruleNote'+(o.rule?' high':'')+'">'+rule+'</span>',
@@ -770,7 +846,7 @@
     $('receipt').hidden=!receipt;
     if(receipt){
       const r=receipt;
-      $('receipt').innerHTML=`<div class="line"><b>${r.turn}턴 순이익</b><strong class="${r.profit>=0?'good':'bad'}">${r.profit>=0?'+':''}${eok(r.profit)}</strong></div>
+      $('receipt').innerHTML=releasePanel(r.release)+`<div class="line"><b>${r.turn}턴 순이익</b><strong class="${r.profit>=0?'good':'bad'}">${r.profit>=0?'+':''}${eok(r.profit)}</strong></div>
         <div class="rules">매출 ${eok(r.revenue)} − 기본 비용 ${eok(r.base)} − 이번 턴 추가 비용 ${eok(r.extra)}</div>
         <div class="rules">${r.parts.join(' · ')||"추가 지출 없음"}</div>
         <div class="rules">유저 ${people(r.before)} → ${people(r.after)} · ${r.change||'운영 상태 유지'}</div>`;
@@ -780,13 +856,16 @@
     const z=state.studio,{b,delta,cost}=bannerPlan();
     if(state.gameOver)return;
     const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
-    $('pickInfo').textContent=b&&b.power>z.peak+8?'성능 격차로 밸런스 논란 위험 증가':'';
+    const features=['일반 · 재출시까지 최소 4턴','한정 · 뽑기 수요 증가, 재출시까지 최소 8턴',
+      '기념 · 복귀 행사와 무료 뽑기 20회, 재출시까지 최소 10턴'];
+    $('pickInfo').textContent=b?[features[b.type],talents[b.focus].effect,
+      b.power>z.peak+8?'성능 격차로 밸런스 논란 위험 증가':''].filter(Boolean).join(' · '):'';
     $('pickCost').textContent=(b?z.roster[b.id].name+' 출시 '+cost+'억':'보류')+(describe(delta)?' · '+describe(delta):'');
     $('pickStock').textContent='계층별 평균 무료 뽑기권 / 낮은 천장에 누적된 뽑기 횟수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
-    $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
+    $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title} · ${last.result.grade} · 보류 대비 ${signedMoney(last.result.net)}</strong>
       <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 출시 결산 후 계층별 결과가 표시됩니다.';
-    $('pickArchive').innerHTML=z.roster.filter(c=>c.last).map(c=>`<p>${info(c)}<br>최근 출시 ${c.last}턴 · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
+    $('pickArchive').innerHTML=z.roster.filter(c=>c.last).map(c=>`<p>${info(c)}<br>최근 출시 ${c.last}턴 · ${c.grade} · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
   }
 
   function drawEvent(){
@@ -852,6 +931,7 @@
     };
     state.tab='history';
     $("statHelp").innerHTML=Object.values(stats).map(([name,,hint])=>name+' · '+hint).join('<br>');
+    $('finalRelease').innerHTML='';
     $("overlay").classList.remove("show");
     $("log").innerHTML="";
     log("게임 시작", "초기 유저 200만 · 현금 80억 · 목표 1,000억", "good");
@@ -1122,10 +1202,20 @@
 
     const updated=projectOps(state.caught);
     if(launch.cost)log('출시 비용',launch.cost+'억 지출','warn');
+    const baseline=launch.b&&settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group);
     const pickup=runPickup(launch);
     userMod+=pickup.growth;
     const oldUsers=state.users;
     state.audience=settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group,pickup.effects);
+    const studio=state.studio;
+    const returned=launch.b?.type===2?bringBack(state.audience,studio.inactive):0;
+    studio.inactive+=state.audience.leaves-returned;
+    const release=launch.b?assessRelease(studio.last,launch.cost*EOK,state.audience,baseline,returned):null;
+    if(release){
+      studio.last.result=release;
+      studio.roster[studio.last.id].grade=release.grade;
+      log(release.title+' · '+release.grade,'보류 대비 순이익 '+signedMoney(release.net),release.net>=0?'good':'bad');
+    }
     state.users=sum(state.audience.counts);
     const revenue=sum(state.audience.sales);
 
@@ -1145,7 +1235,7 @@
       parts.push(c.label+' '+c.cost+'억');
     }
     if(skill)parts.push(skill.name+' '+price(skill));
-    state.receipt={turn:state.turn,profit,revenue,base:variableCost+fixedCost,extra:extraCost,parts,change,before:oldUsers,after:state.users};
+    state.receipt={release,turn:state.turn,profit,revenue,base:variableCost+fixedCost,extra:extraCost,parts,change,before:oldUsers,after:state.users};
     state.cash += profit;
     state.cumulative += profit;
     state.lastProfit=profit;
@@ -1197,6 +1287,7 @@
     $("endProfit").textContent=eok(state.cumulative);
     $("endUsers").textContent=people(state.users);
     $("endWarnings").textContent=`${state.warnings}/3`;
+    $('finalRelease').innerHTML=releasePanel(state.receipt?.release);
     $("overlay").classList.add("show");
   }
 
