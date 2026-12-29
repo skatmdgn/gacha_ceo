@@ -110,6 +110,61 @@
   #pickInfo strong,#pickResults strong,#pickCost{color:var(--cyan)}
   summary{cursor:pointer}
   @media(max-width:400px){.pickGrid{grid-template-columns:1fr}}
+  [hidden]{display:none!important}
+  .wrap{max-width:1110px;padding:18px}
+  h1{font-size:clamp(23px,3vw,34px)}
+  .grid{align-items:start;grid-template-columns:1.2fr 1fr}
+  .kpi,.mini{padding:9px 12px}
+  .panel,.kpi,.goalBox{border-radius:14px}
+  .mini{font-size:13px}
+  #season{line-height:1.45;padding:10px 13px}
+  .plans{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:7px;margin-top:10px}
+  .plan{background:#202c46;color:var(--text);font-size:14px;line-height:1.5;padding:10px 4px;border:1px solid #364565;word-break:keep-all;min-width:0}
+  .plan span{display:block;font-size:12px;font-weight:500;color:#bcc9e2}
+  .plan[aria-pressed=true]{border-color:var(--cyan);background:#12334a;color:#82f0ff}
+  .line{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .line strong{font-size:21px}
+  .line button{font-size:12px;padding:5px 10px}
+  .fold>summary{font-size:15px;font-weight:700;color:#e1e9ff;padding:5px 0}
+  .fold[open]>summary{margin-bottom:9px;color:var(--cyan)}
+  .fold+.fold{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+  .skill:not(.selected):not(:focus-visible) span:not(.penalty){display:none}
+  .skill span{margin-top:3px}
+  .skill{padding:10px;font-size:14px;word-break:keep-all}
+  .skill strong{margin:0}
+  .skill.selected span{margin-top:5px}
+  .skillGrid{align-items:start}
+  .meter{padding:9px}
+  .meter small{display:none}
+  .kpi{scroll-margin-top:12px}
+  #receipt{border-left:3px solid var(--cyan);margin-bottom:12px}
+  #launchTitle{font-size:13px;color:#bdd0eb;line-height:1.55}
+  .actionBar>div{min-width:0}
+  .actionBar{position:sticky;bottom:8px;z-index:5;background:#17223bf7;border:1px solid #394967;padding:12px 16px;border-radius:16px;box-shadow:0 8px 20px #0006}
+  .actionBar .tip{margin-top:3px;word-break:keep-all}
+  .next{min-width:155px}
+  #issueJump{background:#ffca67;color:#362307}
+  .sliderRow{margin-top:10px}
+  .sliderRow input{margin:0;min-width:0}
+  @media(max-width:900px){
+    .grid{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+    .studio{display:grid;gap:12px}
+    .title{gap:10px;margin-bottom:10px}
+    .goalBox{padding:9px 12px;min-width:0}
+    .kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+    .kpi:nth-child(2){grid-column:span 2}
+    .kpi small{font-size:11px}
+    .wrap{padding:10px}
+    .panel{padding:12px}
+    .actionBar{padding:10px;bottom:4px}
+    .next{min-width:0;padding:13px}
+    .sliderRow{grid-template-columns:minmax(0,1fr) 100px}
+    .ssrBadge{padding:9px;font-size:18px}
+    .forecast{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+    .mini{font-size:12px;padding:7px}
+    .plan{font-size:13px;overflow-wrap:anywhere}
+    .plan span{font-size:11px}
+  }
 </style>
 </head>
 <body>
@@ -134,13 +189,15 @@
     <div class="kpi"><div class="label">경고</div><div class="value" id="warnKpi">0 / 3</div><small>3회면 정부 철퇴</small></div>
   </div>
 
+  <section class="panel" id="receipt" aria-live="polite" hidden></section>
   <div class="grid">
     <div>
       <section class="panel">
         <div id="season"></div>
         <h2 class="sectionTitle" style="margin-top:14px">1. 이번 턴 SSR 확률</h2>
+        <div class="plans" id="strategy"></div>
         <div class="sliderRow">
-          <input id="ssrSlider" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
+          <input id="ssrSlider" aria-label="SSR 확률 직접 설정" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
           <div class="ssrBadge" id="ssrValue">0.070%</div>
         </div>
         <div class="forecast">
@@ -148,19 +205,38 @@
           <div class="mini"><b>객단가 효과</b><span id="forecastRevenue"></span></div>
           <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
         </div>
-        <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
+        <div class="rules">낮추면 객단가가 오르고, 높이면 유저가 늘기 쉽습니다. 시장 한도는 500만 명입니다.</div>
         <div class="rules"><span class="warn">큰 폭으로 SSR 확률 변경은 조작 의심을 살 수 있습니다.</span> 의심이 쌓이면 정부 경고를 받습니다.</div>
         <div class="statusLine"><span class="pill" id="probabilityStatus" aria-live="polite"></span></div>
       </section>
 
+      <section id="eventPanel" class="panel" style="margin-top:14px">
+        <h2 class="sectionTitle">이번 턴 운영 사건</h2>
+        <div id="issues" class="issues"></div>
+        <div id="noIssue" class="muted">이번 턴에는 아직 이슈가 없습니다.</div>
+      </section>
+
+
       <section class="panel pickup" style="margin-top:14px">
-        <h2 class="sectionTitle">캐릭터 제작실</h2>
+        <div class="line"><h2 class="sectionTitle">2. 캐릭터 출시</h2><button id="cancelLaunch" class="secondary">출시 취소</button></div>
+        <div id="finished" class="good"></div>
+        <div id="launchTitle"></div>
+        <div id="quickLaunch" class="plans"></div>
+        <div id="quickEdition" class="plans"></div>
+        <div id="pickCost" class="rules"></div>
+        <details class="fold" id="development" style="margin-top:10px">
+          <summary id="projectTitle">캐릭터 제작실 · 신규 기획안</summary>
+          <div class="line"><span class="muted">기획안 선택 시 비공개 개발</span><button id="cancelDev" class="secondary">기획 취소</button></div>
+          <div class="plans" id="proposals"></div>
+          <details class="rules"><summary>직접 기획 · 전체 후보와 사전 홍보</summary>
         <div class="pickGrid"><label>신규 기획<select id="pick-dev"></select></label><label>개발 방향<select id="pick-focus"></select></label><label>사전 홍보<select id="pick-tease"></select></label></div>
         <div class="rules" id="devInfo"></div>
-        <h2 class="sectionTitle" style="margin-top:16px">픽업 편성</h2>
+</details>
+        </details>
+        <details class="fold" id="advanced">
+          <summary>상세 편성 · 복각, 동시 픽업, 천장</summary>
         <div class="pickGrid"><label>메인 배너<select id="pick-a"></select></label><label>동시 배너<select id="pick-b"></select></label><label>신규 등급<select id="pick-edition"></select></label><label>천장 정책<select id="pick-rule"></select></label></div>
         <div class="rules" id="pickInfo"></div>
-        <div class="rules" id="pickCost"></div>
         <div class="rules" id="pickStock"></div>
         <details class="rules"><summary>출시 규칙과 보유율</summary>
           결산 시 착수·출시합니다. 2턴 동안 배너와 출시 시점의 SSR 확률을 고정합니다. 마지막 턴은 1턴만 진행합니다. 복각은 종료 4턴 후부터 2억입니다.<br>
@@ -169,48 +245,47 @@
           보유율은 무과금 / 소과금 / 중과금 / 핵과금 순입니다.
           <div id="pickArchive"></div>
         </details>
-      </section>
 
-      <section class="panel" style="margin-top:14px">
-        <h2 class="sectionTitle">2. 이번 턴 운영 사건</h2>
-        <div id="issues" class="issues"></div>
-        <div id="noIssue" class="muted">이번 턴에는 아직 이슈가 없습니다.</div>
-      </section>
-
-      <section class="panel" style="margin-top:14px">
-        <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
-        <p class="rules">무료 스킬은 횟수 제한이 없지만 자주 쓸수록 불이익이 커집니다.</p>
-        <div class="skillGrid" id="skills"></div>
-        <div class="statusLine" id="incidentStatus"></div>
-        <div class="rules" id="opsPreview"></div>
-        <div class="actionBar">
-          <div class="tip" id="actionTip">스킬은 선택하지 않아도 됩니다.</div>
-          <button class="primary next" id="nextTurn">턴 결산하기</button>
-        </div>
+        </details>
       </section>
     </div>
-
     <aside class="studio">
+      <section class="panel">
+        <details class="fold" id="skillDrawer"><summary>3. <span id="skillTitle">운영 스킬 선택</span> · 턴당 1개</summary>
+        <p class="rules">선택하면 효과가 보이고 다시 누르면 취소됩니다. 무료 스킬은 자주 쓸수록 불이익이 커집니다.</p>
+        <div class="skillGrid" id="skills"></div>
+        <div class="statusLine" id="incidentStatus"></div>
+
+        </details>
+      </section>
       <section class="panel dashboard">
+        <h2 class="sectionTitle">운영 상태</h2>
+        <div class="rules">현재 점수 → 예상 점수 (변화량) · 100점 기준입니다. 예상 변화는 적발 여부에 따라 달라질 수 있습니다.</div>
+        <div id="meters"></div>
+
+        <details class="rules"><summary>운영 상태 자세히 보기</summary>
+          <div id="opsPreview"></div><div id="statHelp"></div>
+        <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
+        매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
+        SSR 확률이 낮으면 과금 피로가 쌓이기 쉽고, 높으면 신뢰 회복에 도움이 됩니다. 개발팀이 지치면 기술 부채가 쌓일 수 있습니다. 운영 스킬은 매 턴 하나만 선택할 수 있습니다.</details>
+</details>
+      </section>
+      <section class="panel ledger">
+        <details class="fold" id="report"><summary>경영 보고서</summary>
         <h2 class="sectionTitle">유저 구성과 매출</h2>
         <table><thead><tr><th>계층</th><th>인원</th><th>매출</th><th>비중</th></tr></thead><tbody id="audience"></tbody></table>
         <div class="rules" id="flows"></div>
         <div class="rules" id="pickResults"></div>
-        <h2 class="sectionTitle" style="margin-top:16px">누적 운영 상태</h2>
-        <div class="rules">현재 점수 → 예상 점수 (변화량) · 100점 기준입니다. 예상 변화는 적발 여부에 따라 달라질 수 있습니다.</div>
-        <div id="meters"></div>
-        <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
-        매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
-        SSR 확률이 낮으면 과금 피로가 쌓이기 쉽고, 높으면 신뢰 회복에 도움이 됩니다. 개발팀이 지치면 기술 부채가 쌓일 수 있습니다. 운영 스킬은 매 턴 하나만 선택할 수 있습니다.</details>
+</details>
+        <details class="fold" id="history"><summary>운영 로그</summary><div class="log" id="log"></div></details>
       </section>
-      <section class="panel ledger">
-      <h2 class="sectionTitle">📣 운영 로그</h2>
-      <div class="log" id="log"></div>
-      <div style="margin-top:12px">
-        <button class="secondary" id="restartBtn" style="width:100%">새 게임</button>
-      </div>
-      </section>
+      <button class="secondary" id="restartBtn">새 게임</button>
     </aside>
+  </div>
+  <div class="actionBar">
+    <div><strong id="spend"></strong><div class="tip" id="actionTip"></div></div>
+    <button class="next" id="issueJump" hidden>사건 대응하기</button>
+    <button class="primary next" id="nextTurn">턴 결산하기</button>
   </div>
 </div>
 
@@ -607,7 +682,7 @@
     if(z.project?.due===state.turn){
       const {id,focus,tease}=z.project,c=z.roster[id];
       c[['power','art','story'][focus]]+=15;
-      c.ready=true;c.promo=tease?state.turn:0;
+      c.ready=true;c.completed=state.turn;c.promo=tease?state.turn:0;
       log('개발 완료',c.name+' · '+directions[focus][0]+' 출시 가능','good');
       z.project=null;
     }
@@ -717,6 +792,89 @@
     if(['odds','floor','translation'].includes(e.id))return 1+state.ops.load/40;
     return 1;
   }
+  // 빠른 선택도 상세 설정과 같은 입력을 사용한다. 화면 갱신은 난수를 소비하지 않는다.
+  function drawChoices(id,rows){
+    const box=$(id);
+    box.innerHTML="";
+    box.hidden=!rows.length;
+    for(const [title,note,active,apply] of rows){
+      const button=document.createElement('button');
+      button.className='plan';
+      button.setAttribute('aria-pressed',!!active);
+      button.innerHTML=`<strong>${title}</strong><span>${note}</span>`;
+      button.onclick=()=>{apply();render()};
+      box.appendChild(button);
+    }
+  }
+
+  function renderDesk(){
+    if(state.gameOver)return;
+    const z=state.studio,p=z.pick,{dev,b,cost,delta}=bannerPlan();
+    const skill=skillDefs.find(s=>s.id===state.selectedSkill);
+    const event=state.issues[0],response=event&&state.issueChoices[event.id];
+    $('eventPanel').hidden=!event;
+    $('skillTitle').textContent=skill?skill.name+' · '+price(skill):'운영 스킬 선택';
+    const fees=cost+(skill?.cost||0)+(response?.cost||0);
+    $('spend').textContent='이번 턴 추가 비용 '+(fees?fees+'억':'0원');
+    $('actionTip').textContent=event&&!response?'운영 사건에 먼저 대응하세요.':
+      [dev&&z.roster[dev.id].name+' 개발',b&&!z.live&&'픽업 출시',skill?.name,response?.label].filter(Boolean).join(' · ')||'추가 선택 없이 결산할 수 있습니다.';
+    drawChoices('strategy',[
+      ['수익 우선','객단가 중심',state.ssr===.03,()=>state.ssr=.03],
+      ['균형 유지','기본 확률',state.ssr===.07,()=>state.ssr=.07],
+      ['유저 확대','유입 중심',state.ssr===.09,()=>state.ssr=.09]
+    ]);
+    const work=z.project||dev;
+    const trait=['전투','외형','서사'],fields=['power','art','story'];
+    const candidates=z.roster.filter(c=>!c.ready);
+    const plans=[];
+    if(!z.project)directions.forEach(([name,fee,time],i)=>{
+      const duration=time+Number(state.ops.load>=70);
+      if(!candidates.length||state.turn+duration>MAX_TURNS)return;
+      const key=fields[i];
+      const c=candidates.sort((a,b)=>b[key]-a[key]).shift();
+      const active=p.dev===c.id&&p.focus===i;
+      plans.push([c.name+' · '+name,c.role+'<br>'+fee+'억 · '+duration+'턴',active,()=>{
+        p.dev=active?-1:c.id;p.focus=i;p.tease=0;
+      }]);
+    });
+    drawChoices('proposals',plans);
+    $('projectTitle').textContent=work?z.roster[work.id].name+' · '+(dev?'착수 예정':'개발 중')+' · '+work.due+'턴 완성':
+      plans.length?'캐릭터 제작실 · 신규 기획안':'신규 개발 가능 기획 없음';
+    $('cancelDev').hidden=p.dev<0||!!z.project;
+    const ready=z.roster.filter(available).sort((a,b)=>Number(b.completed===state.turn)-Number(a.completed===state.turn)||a.last-b.last);
+    const featured=ready.slice(0,3);
+    if(p.a>=0&&!featured.some(c=>c.id===p.a)&&availableId(p.a))featured[featured.length-1]=z.roster[p.a];
+    const choices=z.live?[]:featured.map(c=>{
+      const best=fields.reduce((i,k,j)=>c[k]>c[fields[i]]?j:i,0);
+      const active=p.a===c.id;
+      return [c.name+' · '+trait[best]+'형',c.last?'복각 · 2억':c.role,active,()=>{
+        p.a=active?-1:c.id;if(p.a===p.b||p.a<0)p.b=-1;
+      }];
+    });
+    drawChoices('quickLaunch',choices);
+    const newCount=b?b.ids.filter(i=>!z.roster[i].last).length:0;
+    drawChoices('quickEdition',!z.live&&newCount?editions.map((name,i)=>[
+      name+' · '+[4,7,12][i]+'억/명',['피로 완화','한정 수요','무료 20회'][i],p.edition===i,()=>p.edition=i
+    ]):[]);
+    const completed=z.roster.find(c=>c.completed===state.turn);
+    $('finished').textContent=completed?completed.name+' 개발 완료 · 출시 가능':'';
+    $('finished').hidden=!completed;
+    $('launchTitle').textContent=b?b.ids.map((i,j)=>z.roster[i].name+' '+editions[b.type[j]]).join(' + ')+
+      ' · '+(z.live?'진행 중':'출시 예정')+' · '+Math.min(MAX_TURNS,b.start+1)+'턴 종료 · '+(b.rule?'개별 330회':'공유 200회'):
+      ready.length?'캐릭터를 고르면 이번 턴에 출시합니다. 선택하지 않으면 쉽니다.':'출시 가능한 캐릭터가 없습니다. 신규 기획을 확인하세요.';
+    $('cancelLaunch').hidden=!b||!!z.live;
+    $('pickCost').hidden=!cost&&!describe(delta);
+    $('issueJump').hidden=!event||!!response;
+    const receipt=state.receipt;
+    $('receipt').hidden=!receipt;
+    if(receipt){
+      const r=receipt;
+      $('receipt').innerHTML=`<div class="line"><b>${r.turn}턴 순이익</b><strong class="${r.profit>=0?'good':'bad'}">${r.profit>=0?'+':''}${eok(r.profit)}</strong></div>
+        <div class="rules">매출 ${eok(r.revenue)} − 기본 비용 ${eok(r.base)} − 이번 턴 추가 비용 ${eok(r.extra)}</div>
+        <div class="rules">${r.parts.join(' · ')||"추가 지출 없음"}</div>
+        <div class="rules">유저 ${people(r.before)} → ${people(r.after)} · ${r.change||'운영 상태 유지'}</div>`;
+    }
+  }
   function renderPickup(){
     const z=state.studio,p=z.pick,{b,dev,delta,cost}=bannerPlan();
     if(state.gameOver)return;
@@ -728,7 +886,7 @@
       el.onchange=()=>{
         p[key]=Number(el.value);
         if(p.a===p.b||p.a<0)p.b=-1;
-        renderPickup();renderStudio();
+        renderPickup();renderStudio();renderDesk();
       };
     };
     const ready=z.roster.filter(available),names=c=>option(c.id,c.name+(c.last?' · 복각 '+editions[c.edition]:' · 신규'));
@@ -823,6 +981,8 @@
       incidents:{fakeAd:0,review:0, ad:0, probability:0},
       lastProfit:null, lastUserDelta:null, gameOver:false
     };
+    for(const id of ["skillDrawer","report","history","development","advanced"])$(id).open=false;
+    $("statHelp").innerHTML=Object.values(stats).map(([name,,hint])=>name+' · '+hint).join('<br>');
     $("overlay").classList.remove("show");
     $("log").innerHTML="";
     log("게임 시작", "초기 유저 200만 · 현금 80억 · 목표 1,000억", "good");
@@ -852,6 +1012,9 @@
     state.issueChoices = {};
     state.selectedSkill = null;
 
+    $('skillDrawer').open=false;
+    $('development').open=false;
+    $('advanced').open=false;
     prepareTurn();
     if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
@@ -891,7 +1054,8 @@
 
     const unresolved = state.issues.some(i=>!state.issueChoices[i.id]);
     $("nextTurn").disabled = unresolved || state.gameOver;
-    $("actionTip").textContent = unresolved ? "사건 대응을 선택하면 결산할 수 있습니다." : (state.selectedSkill ? `${skillDefs.find(s=>s.id===state.selectedSkill).name} 사용 예정` : "스킬은 선택하지 않아도 됩니다.");
+    $("nextTurn").hidden=unresolved;
+    renderDesk();
   }
 
   function consequence(c){
@@ -1106,6 +1270,15 @@
     const totalCost = variableCost+fixedCost+extraCost;
     const profit = revenue-totalCost;
 
+    const parts=[];
+    if(launch.dev)parts.push(state.studio.roster[launch.dev.id].name+' 개발 '+launch.dev.cost+'억');
+    if(launch.b)parts.push(state.studio.last.title+(launch.b.start===state.turn?' 출시 '+launch.b.cost+'억':' 픽업 진행'));
+    for(const e of state.issues){
+      const c=state.issueChoices[e.id];
+      parts.push(c.label+' '+c.cost+'억');
+    }
+    if(skill)parts.push(skill.name+' '+price(skill));
+    state.receipt={turn:state.turn,profit,revenue,base:variableCost+fixedCost,extra:extraCost,parts,change,before:oldUsers,after:state.users};
     state.cash += profit;
     state.cumulative += profit;
     state.lastProfit=profit;
@@ -1167,12 +1340,19 @@
     $("log").prepend(div);
   }
 
+  $('cancelDev').onclick=()=>{state.studio.pick.dev=-1;render()};
+  $('cancelLaunch').onclick=()=>{Object.assign(state.studio.pick,{a:-1,b:-1});render()};
+  $('issueJump').onclick=()=>$('eventPanel').scrollIntoView({block:'center'});
   $("ssrSlider").addEventListener("input",e=>{
     state.ssr=parseFloat(e.target.value);
     render();
   });
-  $("nextTurn").onclick=settleTurn;
-  $("restartBtn").onclick=init;
+  $("nextTurn").onclick=()=>{
+    const t=state.turn;
+    settleTurn();
+    if(state.turn!==t)$("turnKpi").scrollIntoView?.({block:"start"});
+  };
+  $("restartBtn").onclick=()=>{init();$("turnKpi").scrollIntoView?.({block:"center"})};
   $("modalRestart").onclick=init;
 
   init();
