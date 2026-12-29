@@ -83,6 +83,21 @@
   .response[aria-pressed=true]{outline:2px solid var(--accent);background:#251e48}
   .grid>*{min-width:0}
   .next{flex-shrink:0}
+  .studio{display:grid;gap:14px;align-content:start;min-width:0}
+  #season{background:#10243a;border:1px solid #21516c;border-radius:12px;padding:12px;line-height:1.65;font-size:13px}
+  #season strong{color:var(--cyan);font-size:16px}
+  #season span,.meter small{display:block;color:var(--muted);font-size:12px}
+  .studio table{width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}
+  .studio th:first-child{text-align:left}
+  .studio td,.studio th{padding:7px 0;border-bottom:1px solid var(--line)}
+  .studio thead{color:var(--muted)}
+  #meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .meter{background:#10182a;padding:10px;border-radius:10px;font-size:13px}
+  .meter small{margin-top:5px;word-break:keep-all}
+  .meter .progress{height:5px}
+  #policy{font:inherit;width:100%;background:var(--panel2);color:var(--text);padding:10px;border-radius:10px;border:1px solid var(--line)}
+  .studio .log{height:270px}
+  @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
 </style>
 </head>
 <body>
@@ -111,13 +126,14 @@
     <div>
       <section class="panel">
         <h2 class="sectionTitle">1. 이번 턴 SSR 확률</h2>
+        <div id="season"></div>
         <div class="sliderRow">
           <input id="ssrSlider" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
           <div class="ssrBadge" id="ssrValue">0.070%</div>
         </div>
         <div class="forecast">
-          <div class="mini"><b>예상 유저 효과</b><span id="forecastUsers"></span></div>
-          <div class="mini"><b>예상 객단가 효과</b><span id="forecastRevenue"></span></div>
+          <div class="mini"><b>SSR 유저 효과</b><span id="forecastUsers"></span></div>
+          <div class="mini"><b>SSR 객단가 효과</b><span id="forecastRevenue"></span></div>
           <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
         </div>
         <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
@@ -133,6 +149,9 @@
         <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
         <div class="skillGrid" id="skills"></div>
         <div class="statusLine" id="incidentStatus"></div>
+        <h2 class="sectionTitle" style="margin-top:16px"><label for="policy">4. 이번 턴 운영 방침</label></h2>
+        <select id="policy"></select>
+        <div class="rules" id="policyNote"></div>
         <div class="actionBar">
           <div class="tip" id="actionTip">스킬은 선택하지 않아도 됩니다.</div>
           <button class="primary next" id="nextTurn">턴 결산하기</button>
@@ -140,12 +159,25 @@
       </section>
     </div>
 
-    <aside class="panel">
+    <aside class="studio">
+      <section class="panel dashboard">
+        <h2 class="sectionTitle">유저 구성과 매출</h2>
+        <table><thead><tr><th>계층</th><th>인원</th><th>매출</th><th>비중</th></tr></thead><tbody id="audience"></tbody></table>
+        <div class="rules" id="flows"></div>
+        <h2 class="sectionTitle" style="margin-top:16px">누적 운영 상태</h2>
+        <div class="rules">현재 수치 → 결산 후 예상치 (100점 기준). 적발 시 추가 변동하며 다음 턴부터 적용됩니다.</div>
+        <div id="meters"></div>
+        <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
+        계층별 기본 결제액은 0원, 1만 원, 6만 원, 56만 원입니다. 매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
+        SSR 0.030% 이하는 과금 피로와 불신을 키우고 0.080% 이상은 신뢰 회복에 도움이 됩니다. 급격한 변경은 규제 위험을 높입니다. 개발팀 피로 60 이상이면 기술 부채가 쌓입니다. 운영 방침은 매 턴 초기화됩니다.</details>
+      </section>
+      <section class="panel ledger">
       <h2 class="sectionTitle">📣 운영 로그</h2>
       <div class="log" id="log"></div>
       <div style="margin-top:12px">
         <button class="secondary" id="restartBtn" style="width:100%">새 게임</button>
       </div>
+      </section>
     </aside>
   </div>
 </div>
@@ -323,6 +355,152 @@
   follow('stock','재입고 물량까지 완판','유통사가 제휴 기간 연장을 제안했습니다.',choice('스티커 2탄 계약',4,3,6),choice('남은 쿠폰 온라인 배포',1,4,0),true);
   follow('transfer','복귀 서버 졸업 시즌','성장한 신규 길드들이 기존 서버 친구들과 함께하고 싶어 합니다.',choice('무료 단체 이전 지원',4,5,2),choice('서버 간 매칭 개방',2,2,3),true);
 
+  // 게임용 가정. 초기 매출은 기존 200만 × 5,000원과 동일하다.
+  // 결제 상태 분리 https://docs.unity.com/en-us/analytics/audiences/standard-audiences
+  const tiers=[
+    {name:'무과금',initial:1800000,price:0},
+    {name:'소과금',initial:140000,price:10000},
+    {name:'중과금',initial:50000,price:60000},
+    {name:'핵과금',initial:10000,price:560000}
+  ];
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const limit=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
+  // 연휴와 신작 https://sensortower.com/ja/blog/2024-gw-mobile-games-in-japan
+  // https://sensortower.com/ja/blog/new-game-magia-exedra-JP
+  const markets=[
+    {name:'연휴 특수',u:.018,r:.04,groups:['제휴','기념일'],delta:{buzz:2}},
+    {name:'대형 경쟁작 출시',u:-.025,r:-.02,groups:['경쟁','복귀'],delta:{buzz:-4}},
+    {name:'서브컬처 열풍',u:.014,r:.01,groups:['팬덤','공연','방송'],delta:{buzz:4}},
+    {name:'소비 위축',u:0,r:-.06,groups:['과금','가챠'],delta:{fatigue:3}},
+    {name:'확률 공개 집중 점검',u:0,r:-.01,groups:['가챠','홍보'],delta:{risk:4}},
+    {name:'해외 진출 붐',u:.025,r:0,groups:['현지화','서버'],delta:{load:4}}
+  ];
+  function calendar(){
+    const pool=markets.slice(), plan=[];
+    while(pool.length)plan.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    return plan;
+  }
+  const period=()=>Math.floor((state.turn-1)/5);
+  const market=()=>state.plan[period()];
+  // 운영 부담과 QA https://www.playlostark.com/en-gb/news/articles/2023-roadmap-part-3
+  // https://na.finalfantasyxiv.com/lodestone/topics/detail/543305a31fe801d5df3a29ef2cea581e00b46761
+  // https://www.ftc.gov/business-guidance/blog/2025/01/level-tips-businesses-ftcs-settlement-genshin-impact-developer-hoyoverse
+  const stats={
+    trust:['신뢰도',60,'높을수록 이탈 감소·결제 전환 증가',true],
+    buzz:['시장 관심도',50,'높을수록 유입·호재 증가',true],
+    fatigue:['과금 피로',10,'결제 축소·과금 논란 증가'],
+    load:['개발팀 피로',15,'개발 지연·기술 부채 증가'],
+    debt:['기술 부채',10,'서버 장애·이탈 증가'],
+    risk:['규제 위험',5,'적발 확률·조사 사건 증가']
+  };
+  const keys=Object.keys(stats);
+  const policies=[
+    ['기본 운영',0,{}],['공개 질의응답',3,{trust:7,load:2}],
+    ['무료 재화 지원',4,{fatigue:-12,trust:2}],['개발팀 휴식',2,{load:-15,buzz:-3}],
+    ['서버 정비',5,{debt:-15,load:3}],['외부 감사',5,{risk:-14,trust:2}],
+    ['팬 행사',4,{buzz:12,load:4}]
+  ];
+  const campaigns={
+    community:{buzz:8,trust:2},review:{buzz:5,risk:15,trust:-3},
+    viral:{buzz:12,risk:7},showcase:{buzz:16,load:16}
+  };
+  const themes={
+    fatigue:['과금','가챠','밸런스'],load:['개발','외주','현지화'],
+    debt:['서버','기술','경제'],risk:['가챠','홍보','등급']
+  };
+  function weight(e){
+    let w=e.weight()*(market().groups.includes(e.group)?2:1);
+    for(const [k,groups] of Object.entries(themes)){
+      if(groups.includes(e.group))w*=1+state.ops[k]/50;
+    }
+    return w;
+  }
+  function eventDelta(e,c){
+    if(!c)return {};
+    if(c.temp)return {trust:-6,debt:9,risk:3};
+    const first=c===e.options[0];
+    if(e.good)return first?{buzz:7,load:4}:{buzz:3,fatigue:2};
+    const d={trust:c.u>=-.01?4:-2};
+    if(themes.debt.includes(e.group)||['market','crowd','tickets','link'].includes(e.id)){
+      d.debt=first?-9:-3; d.load=first?6:2;
+    }
+    if(themes.fatigue.includes(e.group)||['refund','boycott','claims'].includes(e.id))d.fatigue=c.r<-.04?-8:3;
+    if(themes.risk.includes(e.group)||['audit','staff','protest'].includes(e.id))d.risk=first?-8:-3;
+    if(themes.load.includes(e.group)||['spin','boss','power','delay'].includes(e.id))d.load=first?8:3;
+    if(e.id==='delay'&&first)d.load=-12;
+    return d;
+  }
+  const signed=n=>(n>0?'+':'')+n;
+  const describe=d=>Object.entries(d).filter(([,v])=>v).map(([k,v])=>stats[k][0]+' '+signed(v)).join(' · ');
+  function projectOps(caught=0){
+    const s=state.ops, e=state.issues[0], rate=state.ssr;
+    const delta={trust:0,buzz:-2,fatigue:-2,load:-3,debt:s.load>=60?5:-1,risk:-2};
+    const add=d=>{for(const [k,v] of Object.entries(d))delta[k]+=v};
+    add(market().delta);
+    if(rate<=.03)add({fatigue:12,trust:-4});
+    else if(rate<.06)add({fatigue:5});
+    else if(rate>=.08)add({trust:2,fatigue:-4});
+    if(Math.abs(rate-state.prevSSR)>=.03-1e-9)add({risk:6,trust:-2});
+    if(state.users>3500000)add({debt:3});
+    if(state.selectedSkill)add(campaigns[state.selectedSkill]);
+    if(e)add(eventDelta(e,state.issueChoices[e.id]));
+    add(policies[state.policy][2]);
+    if(caught)add({trust:-7*caught,risk:10*caught});
+    return Object.fromEntries(keys.map(k=>[k,limit(s[k]+delta[k])]));
+  }
+  // 한 턴에는 인접한 한 계층으로만 이동. 신규 유입은 이동 처리 후 합산.
+  function settleAudience(counts,s,m,u,r,group){
+    const trust=(s.trust-60)/100, stress=(s.fatigue-10)/100;
+    const appeal=(s.buzz-50)/100, faults=(s.debt-10)/100;
+    const loss=themes.fatigue.includes(group)?[.65,1,1.35,1.65]:[1.1,1,.85,.75];
+    const change=counts.map((n,i)=>Math.round(n*limit(
+      Math.min(0,u)*loss[i]+Math.min(0,m.u)+Math.min(0,appeal)*.04+
+      Math.min(0,trust)*.035-Math.max(0,faults)*.025-Math.max(0,stress)*[.004,.012,.022,.032][i]+
+      Math.max(0,trust)*.035,-1,0)));
+    const kept=counts.map((n,i)=>n+change[i]);
+    const room=MARKET_CAP-sum(kept);
+    const joins=limit(Math.round(sum(counts)*(Math.max(0,u)+Math.max(0,m.u)+Math.max(0,appeal)*.04)*room/MARKET_CAP),0,room);
+    const incoming=[0,.06,.018,.002].map(p=>Math.floor(joins*p));
+    incoming[0]=joins-sum(incoming);
+    const flow=kept.map((n,i)=>n+incoming[i]);
+    const up=[],down=[];
+    for(let i=0;i<3;i++){
+      const base=[.0028,.006,.003][i];
+      up[i]=Math.round(kept[i]*base*limit(1+trust-stress*.8+m.r*2,0,2));
+      down[i]=Math.round(kept[i+1]*base*tiers[i].initial/tiers[i+1].initial*
+        limit(1-trust+stress*1.8-m.r*2,0,4));
+      flow[i]+=down[i]-up[i]; flow[i+1]+=up[i]-down[i];
+    }
+    const sales=flow.map((n,i)=>Math.round(n*tiers[i].price*
+      Math.max(.05,1+r*[0,.75,1,1.1][i]+m.r-stress*[0,.04,.08,.12][i])));
+    return {counts:flow,sales,up,down,joins,leaves:sum(counts)-sum(kept)};
+  }
+
+  function renderStudio(){
+    const m=market(),next=state.plan[period()+1],a=state.audience;
+    $("season").innerHTML=`<strong>${m.name}</strong> · ${period()*5+1}~${period()*5+5}턴
+      <span>유저 ${pct(m.u)} · 객단가 ${pct(m.r)} · 매 턴 ${describe(m.delta)}</span>
+      <span>${m.groups.join('·')} 사건 가중치 2배${next?'　/　다음 '+next.name:'　/　마지막 시즌'}</span>`;
+    const total=sum(a.sales);
+    $("audience").innerHTML=tiers.map((t,i)=>`<tr>
+      <th>${t.name}</th><td>${a.counts[i].toLocaleString('ko-KR')}</td>
+      <td>${eok(a.sales[i])}</td><td>${total?(100*a.sales[i]/total).toFixed(1):0}%</td></tr>`).join('');
+    $("flows").textContent=state.lastProfit===null?'시작 기준 매출 · 결산 후 실제 계층별 매출을 표시합니다.':
+      `유입 ${people(a.joins)} · 이탈 ${people(a.leaves)} · 결제 시작 ${people(a.up[0])} · 결제 중단 ${people(a.down[0])} · 과금 확대 ${people(a.up[1]+a.up[2])} · 축소 ${people(a.down[1]+a.down[2])}`;
+    const forecast=state.gameOver?state.ops:projectOps();
+    $("meters").innerHTML=keys.map(k=>{
+      const [label,,hint,positive]=stats[k],v=state.ops[k],diff=forecast[k]-v;
+      const color=(positive?v:100-v)>=60?'good':(positive?v:100-v)<35?'bad':'warn';
+      return `<div class="meter"><strong>${label}</strong> <b class="${color}">${v}</b> ${diff?'→ '+forecast[k]:''}
+        <div class="progress"><div class="${color}" style="background:currentColor;width:${v}%"></div></div>
+        <small>${hint}</small></div>`;
+    }).join('');
+    $("policy").value=state.policy;
+    const plan=describe(policies[state.policy][2])||'추가 비용 없음';
+    const changes=describe(Object.fromEntries(keys.map(k=>[k,forecast[k]-state.ops[k]])));
+    $("policyNote").textContent=plan+(changes?' / 이번 턴 전체 예상 변화 · '+changes:'');
+  }
+
   function drawEvent(){
     if(state.turn===1)return [];
     if(state.pending?.due===state.turn){
@@ -331,11 +509,11 @@
       return [{...events.find(e=>e.id===id),origin}];
     }
     if(Math.random()>=.46)return [];
-    const good=Math.random()<.29;
+    const good=Math.random()<limit(.29+(state.ops.buzz-50)*.002+(state.ops.trust-60)*.001,.1,.5);
     const pool=events.filter(e=>e.start<=state.turn && e.weight()>0 && !!e.good===good && !state.seen.has(e.id));
     if(!pool.length)return [];
-    let ticket=Math.random()*pool.reduce((sum,e)=>sum+e.weight(),0);
-    const event=pool.find(e=>(ticket-=e.weight())<0) || pool.at(-1);
+    let ticket=Math.random()*pool.reduce((sum,e)=>sum+weight(e),0);
+    const event=pool.find(e=>(ticket-=weight(e))<0) || pool.at(-1);
     state.seen.add(event.id);
     return [event];
   }
@@ -357,7 +535,9 @@
 
   function init(){
     state = {
-      turn:1, users:2000000, cash:80*EOK, cumulative:0, warnings:0,
+      turn:1, users:sum(tiers.map(t=>t.initial)),plan:calendar(),policy:0,
+      ops:Object.fromEntries(keys.map(k=>[k,stats[k][1]])),
+      audience:{counts:tiers.map(t=>t.initial),sales:tiers.map(t=>t.initial*t.price)}, cash:80*EOK, cumulative:0, warnings:0,
       ssr:0.07, prevSSR:0.07, ssrHistory:[0.07],
       issues:[], issueChoices:{}, seen:new Set(), pending:null, selectedSkill:null,
       skillUses:Object.fromEntries(skillDefs.map(s=>[s.id,0])),
@@ -394,6 +574,8 @@
     state.issueChoices = {};
     state.selectedSkill = null;
 
+    state.policy=0;
+    if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
     render();
     const e=state.issues[0];
@@ -423,6 +605,7 @@
     $("forecastRevenue").className=f.r>=0?"good":"bad";
     $("marketSat").textContent=`${(state.users/MARKET_CAP*100).toFixed(0)}% (${people(state.users)} / 500만)`;
 
+    renderStudio();
     renderIssues();
     renderSkills();
     renderIncidents();
@@ -458,13 +641,13 @@
       btn.className="response";
       btn.setAttribute("aria-pressed",state.issueChoices[e.id]===c);
       btn.innerHTML=`${c.label}${c.temp?' · 임시 대응':''}
-        <span>${impact(c)}</span>${next?'<small>다음 턴 → '+next.name+'</small>':''}`;
+        <span>${impact(c)}</span><span>${describe(eventDelta(e,c))}</span>${next?'<small>다음 턴 → '+next.name+'</small>':''}`;
       btn.onclick=()=>{state.issueChoices[e.id]=c;render()};
       card.appendChild(btn);
     }
     const hint=document.createElement("div");
     hint.className="rules";
-    hint.textContent="수치는 SSR·스킬 효과에 합산됩니다. 유저 순증은 시장 포화도에 따라 줄어듭니다."+
+    hint.textContent="유저와 객단가는 계층별 반응 전 기준치입니다. 운영 상태 변화는 다음 턴부터 적용됩니다."+
       (e.options.some(c=>c.temp)?" 임시 대응이 두 턴 연속이면 40% 확률로 무응답 논란이 발생합니다.":"");
     card.appendChild(hint);
     box.appendChild(card);
@@ -481,7 +664,7 @@
       btn.disabled=left<=0;
       btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>
         <span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>
-        <span>${s.text} · 남은 횟수 ${left}/${s.uses}</span>`;
+        <span>${s.text} · ${describe(campaigns[s.id])} · 남은 횟수 ${left}/${s.uses}</span>`;
       btn.onclick=()=>{
         state.selectedSkill = state.selectedSkill===s.id ? null : s.id;
         render();
@@ -499,6 +682,7 @@
   }
 
   function addIncident(type,label){
+    state.caught++;
     state.incidents[type]++;
     log(label, `누적 ${state.incidents[type]}회`, "bad");
     if(state.incidents[type]>=3){
@@ -540,14 +724,14 @@
 
     const recentSkills=[...state.skillHistory.slice(-2), state.selectedSkill].filter(Boolean);
     const reviewCount=recentSkills.filter(x=>x==="review").length;
-    if(reviewCount>=2 && Math.random()<0.35){
+    if(reviewCount>=2 && Math.random()<0.35+state.ops.risk*.003){
       const uv=-rand(0.05,0.10), rv=-rand(0.05,0.10);u+=uv;r+=rv;
       addIncident("review","🕵️ 리뷰 조작 적발");
       log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
     }
 
     const viralCount=recentSkills.filter(x=>x==="viral").length;
-    if(viralCount>=2 && Math.random()<0.40){
+    if(viralCount>=2 && Math.random()<0.40+state.ops.risk*.003){
       const uv=-rand(0.10,0.15), rv=-rand(0.10,0.15);u+=uv;r+=rv;
       addIncident("ad","📢 뒷광고 적발");
       log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
@@ -563,9 +747,9 @@
     if(ssrSeq.length>=3){
       let rapid=0;
       for(let i=1;i<ssrSeq.length;i++){
-        if(Math.abs(ssrSeq[i]-ssrSeq[i-1])>=0.03) rapid++;
+        if(Math.abs(ssrSeq[i]-ssrSeq[i-1])>=0.03-1e-9) rapid++;
       }
-      if(rapid>=2 && Math.random()<0.40){
+      if(rapid>=2 && Math.random()<0.40+state.ops.risk*.003){
         const uv=-rand(0.15,0.25), rv=-rand(0.15,0.25);u+=uv;r+=rv;
         addIncident("probability","🎲 확률 조작 의심");
         log("의심 확산", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
@@ -578,7 +762,8 @@
     if(state.gameOver) return;
     if(state.issues.some(i=>!state.issueChoices[i.id])) return;
 
-    let userMod=0, revenueMod=0, extraCost=0;
+    state.caught=0;
+    let userMod=0, revenueMod=0, extraCost=policies[state.policy][1]*EOK;
 
     const baseSSR=interpolateSSR(state.ssr);
     userMod += baseSSR.u;
@@ -611,17 +796,14 @@
     const ue=rollUserEvents(); userMod+=ue.u; revenueMod+=ue.r;
     const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
 
-    // 양수 유저 변화는 시장 포화에 따라 감쇠
-    let appliedUserMod=userMod;
-    if(appliedUserMod>0){
-      const saturation=Math.max(0,1-state.users/MARKET_CAP);
-      appliedUserMod*=saturation;
-    }
-
     const oldUsers=state.users;
-    state.users = Math.max(0, Math.min(MARKET_CAP, Math.round(state.users*(1+appliedUserMod))));
-
-    const revenue = state.users * 5000 * Math.max(0.05,1+revenueMod);
+    state.audience=settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group);
+    state.users=sum(state.audience.counts);
+    const revenue=sum(state.audience.sales);
+    const updated=projectOps(state.caught);
+    const change=describe(Object.fromEntries(keys.map(k=>[k,updated[k]-state.ops[k]])));
+    log(policies[state.policy][0]+' · '+policies[state.policy][1]+'억',change||'운영 상태 유지','warn');
+    state.ops=updated;
     const variableCost = state.users * 3000;
     const fixedCost = 27*EOK;
     const totalCost = variableCost+fixedCost+extraCost;
@@ -688,6 +870,8 @@
     $("log").prepend(div);
   }
 
+  $("policy").innerHTML=policies.map(([label,cost],i)=>`<option value="${i}">${label} · ${cost}억</option>`).join('');
+  $("policy").onchange=()=>{state.policy=Number($("policy").value);renderStudio()};
   $("ssrSlider").addEventListener("input",e=>{
     state.ssr=parseFloat(e.target.value);
     render();
