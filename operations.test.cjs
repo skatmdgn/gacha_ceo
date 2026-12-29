@@ -66,11 +66,11 @@ game.s.issues=[];game.render();
 const choose=id=>nodes.skills.children[skillDefs.findIndex(s=>s.id===id)].onclick();
 assert.deepEqual(Array.from(skillDefs,x=>x.cost),[0,0,0,0,2,3,5,5,8,15]);
 assert(html.indexOf('id="season"')<html.indexOf('1. 이번 턴 SSR 확률'));
-// 빠른 선택과 직접 설정은 동일한 상태와 비용으로 연결된다.
+// 카드와 탭으로 모든 설정을 선택한다.
 assert.equal(nodes.strategy.children.length,3);
 assert.equal(nodes.proposals.children.length,3);
 assert.equal(nodes.quickLaunch.children.length,2);
-assert(nodes.eventPanel.hidden && !nodes.skillDrawer.open && !nodes.report.open);
+assert(nodes.eventPanel.hidden && !nodes.skillPane.hidden && nodes.report.hidden);
 nodes.strategy.children[0].onclick();
 assert.equal(game.s.ssr,.03);
 nodes.strategy.children[1].onclick();
@@ -79,7 +79,7 @@ assert.equal(game.bannerPlan().cost,14);
 nodes.quickLaunch.children[0].onclick();
 nodes.quickEdition.children[1].onclick();
 assert.equal(game.bannerPlan().cost,21);
-assert.equal(nodes['pick-edition'].value,1);
+assert.equal(game.s.studio.pick.edition,1);
 assert.match(nodes.spend.textContent,/21억/);
 nodes.cancelLaunch.onclick();
 assert.equal(game.bannerPlan().cost,14);
@@ -113,9 +113,35 @@ nodes.nextTurn.onclick();
 assert.equal(game.s.issues[0].id,'reopen');
 nodes.restartBtn.onclick();
 assert(!game.s.pending);
-const change=(id,value)=>{nodes['pick-'+id].value=String(value);nodes['pick-'+id].onchange()};
-change('dev',2);change('focus',1);change('tease',1);
-change('a',0);change('b',1);change('rule',1);change('edition',2);
+assert.doesNotMatch(html,/<(select|details|summary)\b/i);
+nodes.tabs.children[1].onclick();
+assert(!nodes.report.hidden && nodes.skillPane.hidden);
+nodes.tabs.children[2].onclick();
+assert(!nodes.history.hidden);
+nodes.tabs.children[0].onclick();
+const names=new Set();
+for(let i=0;i<5;i++){
+  for(const btn of nodes.proposals.children)names.add(btn.html.split(' · ')[0]);
+  nodes.devPager.children[2].onclick();
+}
+assert.equal(names.size,14);
+for(let i=0;i<5;i++){
+  const btn=nodes.proposals.children.find(b=>b.html.includes('설아'));
+  if(btn){btn.onclick();break}
+  nodes.devPager.children[2].onclick();
+}
+nodes.focus.children[1].onclick();
+nodes.promo.children[1].onclick();
+nodes.quickLaunch.children[0].onclick();
+nodes.quickLaunch.children[1].onclick();
+nodes.quickLaunch.children[0].onclick();
+assert.equal(game.s.studio.pick.a,1);
+assert.equal(game.s.studio.pick.b,-1);
+nodes.cancelLaunch.onclick();
+nodes.quickLaunch.children[0].onclick();
+nodes.quickLaunch.children[1].onclick();
+nodes.guarantee.children[1].onclick();
+nodes.quickEdition.children[2].onclick();
 verifyVisibleEffects();
 assert.equal(game.bannerPlan().cost,34);
 assert.equal(game.projectOps().load,game.s.ops.load-3+7+8+(game.market().delta.load||0));
@@ -130,8 +156,8 @@ assert(nodes.quickLaunch.hidden);
 assert(game.s.studio.roster[2].ready);
 assert.equal(game.s.studio.last.paid[0],0);
 assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-61e8);
-assert(nodes['pick-a'].disabled);
-assert.equal(nodes['pick-rule'].value,1);
+assert(nodes.guarantee.hidden);
+assert.equal(game.s.studio.live.rule,1);
 assert.equal(game.bannerPlan().cost,0);
 for(const e of game.s.issues)game.s.issueChoices[e.id]=e.options[0];
 settleTurn();
