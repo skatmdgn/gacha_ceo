@@ -824,7 +824,7 @@
       ['유저 확대','유입 중심',state.ssr===.09,()=>state.ssr=.09]
     ]);
     const work=z.project||dev;
-    const trait=['전투','외형','서사'],fields=['power','art','story'];
+    const trait=['전투','비주얼','서사'],fields=['power','art','story'];
     const candidates=z.roster.filter(c=>!c.ready);
     const plans=[];
     if(!z.project)directions.forEach(([name,fee,time],i)=>{
@@ -857,7 +857,7 @@
       name+' · '+[4,7,12][i]+'억/명',['피로 완화','한정 수요','무료 20회'][i],p.edition===i,()=>p.edition=i
     ]):[]);
     const completed=z.roster.find(c=>c.completed===state.turn);
-    $('finished').textContent=completed?completed.name+' 개발 완료 · 출시 가능':'';
+    $('finished').textContent=completed?completed.name+' 개발 완료 · '+(z.live?'현재 픽업 종료 후 출시 가능':'출시 가능'):'';
     $('finished').hidden=!completed;
     $('launchTitle').textContent=b?b.ids.map((i,j)=>z.roster[i].name+' '+editions[b.type[j]]).join(' + ')+
       ' · '+(z.live?'진행 중':'출시 예정')+' · '+Math.min(MAX_TURNS,b.start+1)+'턴 종료 · '+(b.rule?'개별 330회':'공유 200회'):
