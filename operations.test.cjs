@@ -19,18 +19,25 @@ let seed=5751;
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const game=vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, `
   return {get s(){return state},init,settleTurn,projectOps,settleAudience,events,stats,
-    policies,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
+    skillDefs,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
 })();`),{document,Math:math});
-const {init,settleTurn,events,stats,policies,sum,settleAudience}=game;
+const {init,settleTurn,events,stats,skillDefs,sum,settleAudience}=game;
 assert.equal(game.s.users,2000000);
 assert.equal(sum(game.s.audience.sales),1e10);
 assert.equal(game.s.issues.length,0);
 assert.equal(nodes.nextTurn.disabled,false);
-nodes.policy.value='2';nodes.policy.onchange();
-assert.equal(game.s.policy,2);
-assert.match(nodes.policyNote.textContent,/과금 피로/);
+assert.equal(nodes.policy,undefined);
+assert.equal(nodes.skills.children.length,9);
+const choose=id=>nodes.skills.children[skillDefs.findIndex(s=>s.id===id)].onclick();
+choose('community');choose('gift');
+assert.equal(game.s.selectedSkill,'gift');
+choose('gift');assert.equal(game.s.selectedSkill,null);
+choose('gift');
+assert.match(nodes.opsPreview.textContent,/과금 피로/);
 nodes.nextTurn.onclick();
-assert.equal(game.s.policy,0);
+assert.equal(game.s.selectedSkill,null);
+assert.equal(game.s.studio.samples[0][0].tickets,22);
+assert.equal(game.s.skillUses.community,0);
 nodes.restartBtn.onclick();
 assert.equal(game.s.turn,1);
 game.s.turn=2;
@@ -111,14 +118,17 @@ game.s.ops.load=65;
 assert(game.projectOps().debt>game.s.ops.debt);
 init();
 const plan=game.s.plan;
-let cash;
-for(let i=0;i<policies.length;i++){
-  init();game.s.plan=plan;game.s.policy=i;
+for(const [id,cost] of [[null,0],['qa',3],['gift',4],['rest',2],['maintenance',5],['audit',5],['showcase',15]]){
+  init();game.s.plan=plan;game.s.selectedSkill=id;
   const prediction=game.projectOps();
+  if(id==='showcase'){
+    assert.equal(prediction.buzz,50-2+28+(game.market().delta.buzz||0));
+    assert.equal(prediction.load,15-3+20+(game.market().delta.load||0));
+  }
   settleTurn();
-  if(i===0)cash=game.s.cash;
-  assert.equal(game.s.cash,cash-policies[i][1]*1e8);
+  assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-(27+cost)*1e8);
   assert.deepEqual(game.s.ops,prediction);
+  if(id&&id!=='showcase')assert(!skillDefs.find(s=>s.id===id).uses);
 }
 for(const e of events)for(const c of e.options){
   init();game.s.turn=15;game.s.issues=[e];
@@ -143,9 +153,9 @@ for(let n=0;n<2000;n++){
       assert(!seen.has(e.id));seen.add(e.id);
       s.issueChoices[e.id]=e.options[math.random()<.5?0:1];
     }
-    s.policy=Math.floor(math.random()*policies.length);
     s.ssr=(10+Math.floor(math.random()*91))/1000;
-    s.selectedSkill=['community','viral','showcase','review'].find((id,i)=>s.skillUses[id]<[3,2,2,4][i]&&math.random()<.23)||null;
+    const skill=skillDefs[Math.floor(math.random()*(skillDefs.length+1))];
+    s.selectedSkill=skill && s.skillUses[skill.id]<(skill.uses??Infinity)?skill.id:null;
     settleTurn();turns++;
     const a=s.audience;
     assert.equal(sum(a.counts),s.users);
