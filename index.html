@@ -75,6 +75,29 @@
   .rules{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}
   @media(max-width:900px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.title{flex-direction:column}.goalBox{width:100%}}
   @media(max-width:560px){.wrap{padding:12px}.skillGrid,.forecast,.resultBox{grid-template-columns:1fr}.sliderRow{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi .value{font-size:17px}}
+  .issue.positive{border-left-color:var(--good)}
+  .issue h3{margin-top:8px;word-break:keep-all}
+  .response{background:var(--panel2);color:var(--text);display:block;width:100%;text-align:left;margin-top:7px;font-size:14px}
+  .response span,.response small{display:block;margin-top:5px;font-weight:500;font-size:12px;color:var(--muted)}
+  .response small{color:var(--cyan)}
+  .response[aria-pressed=true]{outline:2px solid var(--accent);background:#251e48}
+  .grid>*{min-width:0}
+  .next{flex-shrink:0}
+  .studio{display:grid;gap:14px;align-content:start;min-width:0}
+  #season{background:#10243a;border:1px solid #21516c;border-radius:12px;padding:12px;line-height:1.65;font-size:13px}
+  #season strong{color:var(--cyan);font-size:16px}
+  #season span,.meter small{display:block;color:var(--muted);font-size:12px}
+  .studio table{width:100%;font-size:13px;text-align:right;font-variant-numeric:tabular-nums;border-collapse:collapse}
+  .studio th:first-child{text-align:left}
+  .studio td,.studio th{padding:7px 0;border-bottom:1px solid var(--line)}
+  .studio thead{color:var(--muted)}
+  #meters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+  .meter{background:#10182a;padding:10px;border-radius:10px;font-size:13px}
+  .meter small{margin-top:5px;word-break:keep-all}
+  .meter .progress{height:5px}
+  #policy{font:inherit;width:100%;background:var(--panel2);color:var(--text);padding:10px;border-radius:10px;border:1px solid var(--line)}
+  .studio .log{height:270px}
+  @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
 </style>
 </head>
 <body>
@@ -103,20 +126,21 @@
     <div>
       <section class="panel">
         <h2 class="sectionTitle">1. 이번 턴 SSR 확률</h2>
+        <div id="season"></div>
         <div class="sliderRow">
           <input id="ssrSlider" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
           <div class="ssrBadge" id="ssrValue">0.070%</div>
         </div>
         <div class="forecast">
-          <div class="mini"><b>예상 유저 효과</b><span id="forecastUsers"></span></div>
-          <div class="mini"><b>예상 객단가 효과</b><span id="forecastRevenue"></span></div>
+          <div class="mini"><b>SSR 유저 효과</b><span id="forecastUsers"></span></div>
+          <div class="mini"><b>SSR 객단가 효과</b><span id="forecastRevenue"></span></div>
           <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
         </div>
         <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
       </section>
 
       <section class="panel" style="margin-top:14px">
-        <h2 class="sectionTitle">2. 이번 턴 이슈 대응</h2>
+        <h2 class="sectionTitle">2. 이번 턴 운영 사건</h2>
         <div id="issues" class="issues"></div>
         <div id="noIssue" class="muted">이번 턴에는 아직 이슈가 없습니다.</div>
       </section>
@@ -125,6 +149,9 @@
         <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
         <div class="skillGrid" id="skills"></div>
         <div class="statusLine" id="incidentStatus"></div>
+        <h2 class="sectionTitle" style="margin-top:16px"><label for="policy">4. 이번 턴 운영 방침</label></h2>
+        <select id="policy"></select>
+        <div class="rules" id="policyNote"></div>
         <div class="actionBar">
           <div class="tip" id="actionTip">스킬은 선택하지 않아도 됩니다.</div>
           <button class="primary next" id="nextTurn">턴 결산하기</button>
@@ -132,12 +159,25 @@
       </section>
     </div>
 
-    <aside class="panel">
+    <aside class="studio">
+      <section class="panel dashboard">
+        <h2 class="sectionTitle">유저 구성과 매출</h2>
+        <table><thead><tr><th>계층</th><th>인원</th><th>매출</th><th>비중</th></tr></thead><tbody id="audience"></tbody></table>
+        <div class="rules" id="flows"></div>
+        <h2 class="sectionTitle" style="margin-top:16px">누적 운영 상태</h2>
+        <div class="rules">현재 수치 → 결산 후 예상치 (100점 기준). 적발 시 추가 변동하며 다음 턴부터 적용됩니다.</div>
+        <div id="meters"></div>
+        <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
+        계층별 기본 결제액은 0원, 1만 원, 6만 원, 56만 원입니다. 매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
+        SSR 0.030% 이하는 과금 피로와 불신을 키우고 0.080% 이상은 신뢰 회복에 도움이 됩니다. 급격한 변경은 규제 위험을 높입니다. 개발팀 피로 60 이상이면 기술 부채가 쌓입니다. 운영 방침은 매 턴 초기화됩니다.</details>
+      </section>
+      <section class="panel ledger">
       <h2 class="sectionTitle">📣 운영 로그</h2>
       <div class="log" id="log"></div>
       <div style="margin-top:12px">
         <button class="secondary" id="restartBtn" style="width:100%">새 게임</button>
       </div>
+      </section>
     </aside>
   </div>
 </div>
@@ -162,14 +202,321 @@
   const TARGET = 1000 * EOK;
   const MARKET_CAP = 5000000;
 
-  const issueTypes = [
-    {name:"서버 불안정", desc:"접속 실패와 결제 오류가 커뮤니티에 퍼졌습니다.", u:-0.06, r:-0.12},
-    {name:"혐오 갈등 조장 논란", desc:"커뮤니티 갈등이 확산되며 이탈 조짐이 보입니다.", u:-0.11, r:-0.05},
-    {name:"외주 논란", desc:"저품질 외주와 검수 부실 의혹이 제기됐습니다.", u:-0.07, r:-0.07},
-    {name:"지나친 과금 유도 논란", desc:"과금 구조가 지나치다는 비판이 폭발했습니다.", u:-0.08, r:-0.10, lowSSRBonus:true},
-    {name:"직원 권한 남용 논란", desc:"운영진 특혜와 내부 권한 남용 제보가 나왔습니다.", u:-0.09, r:-0.07},
-    {name:"선정성 논란", desc:"표현 수위를 둘러싼 논란이 확산됐습니다.", u:-0.06, r:-0.06}
+  // 실사례를 각색한 가상 사건. 비용(억), 유저·객단가 가산치(%p)는 게임용 수치.
+  const choice = (label,cost,u,r,next=null,temp=false) => ({label,cost,u:u/100,r:r/100,next,temp});
+  const patch = (label,cost,u,r,next) => choice(label,cost,u,r,next,true);
+  const events = [];
+  function add(id,group,start,name,desc,a,b,weight=()=>1){
+    events.push({id,group,start,name,desc,options:[a,b],weight});
+  }
+  const lowRate = () => state.prevSSR<=.03 ? 5 : 1;
+  const busy = () => state.users>=3000000 ? 3 : 1;
+  const recent = id => () => {
+    if(state.skillHistory.slice(-3).includes(id))return 6;
+    if(id==='review' || id==='viral')return state.skillUses[id]>0 ? 1 : 0;
+    return 1;
+  };
+
+  // 혼잡과 일시 판매 중단 · https://na.finalfantasyxiv.com/lodestone/news/detail/e7388986bc24d5a1337e0beed057f7b5b78b9bb3
+  add('queue','서버',2,'대기열 4만 명, 내 순번은 언제?','접속을 기다리다 튕기면 맨 뒤로 돌아갑니다. 신규 가입은 계속 늘고 있습니다.',
+    choice('신규 판매 중단과 이용권 연장',3,0,-9,'reopen'),choice('긴급 서버 임대',10,-1,-1),busy);
+  add('login','서버',2,'자정 출석 도장 실종','날짜가 바뀌는 순간 로그인 서버가 멈췄습니다. 연속 출석 보상이 걸려 있습니다.',
+    choice('전원 출석 인정',3,0,-4),patch('문의한 계정만 복구',1,-4,-1,'tickets'));
+  add('maintenance','서버',2,'점검 종료 1분 전 또 연장','업데이트 검증이 끝나지 않았습니다. 이용자들은 퇴근 후 레이드 약속을 잡아 뒀습니다.',
+    choice('시간당 보상 지급',5,-1,-2),choice('구버전 재개방과 패치 연기',2,-3,-5));
+  add('crash','기술',2,'로딩 99%에서 강제 종료','새 연출을 불러올 때 구형 기기에서 앱이 꺼집니다.',
+    choice('저사양 모드 배포',6,0,-2),patch('연출 일괄 비활성화',1,-2,-6));
+  add('payment','결제',2,'결제 문자는 두 번, 보석은 한 번','스토어 재시도 과정에서 중복 청구가 확인됐습니다.',
+    choice('결제 중단 후 일괄 취소',2,0,-11),choice('전담팀 배치와 건별 환불',7,-1,-3));
+  add('mail','경제',3,'보상 우편에 0이 하나 더','일부 이용자가 잘못 지급된 보석을 이미 뽑기에 사용했습니다.',
+    choice('전원 같은 수량 지급',1,2,-14),choice('이력 추적과 초과분 회수',6,-3,-2,'debt'));
+  // 거래 중단 · https://us.forums.blizzard.com/en/d4/t/132231
+  add('dupe','경제',4,'경매장에 같은 일련번호가 수백 개','희귀 장비 복제 경로가 거래소에서 발견됐습니다.',
+    choice('거래 동결 후 복제분 추적',5,-1,-6,'market'),choice('거래 기록을 어제로 복원',2,-7,-4));
+  // 작업장 · https://www.playlostark.com/en-us/news/articles/team-update-ban-waves
+  add('bot','경제',3,'사냥터를 점령한 작업장','똑같은 경로로 움직이는 캐릭터들 때문에 신규 유저가 퀘스트를 못 깹니다.',
+    choice('행동 패턴으로 일괄 정지',2,-2,0,'appeal'),choice('현장 검증 전담팀 투입',7,-1,-1));
+  add('rank','경쟁',5,'1초 만에 끝난 최종 보스전','시즌 보상 지급을 앞두고 상위권 기록에 비정상적인 전투가 섞였습니다.',
+    choice('리플레이 전수 조사',5,0,-3),choice('시즌 무효와 참가 보상',2,-5,-4));
+  add('account','기술',3,'기기 바꿨더니 튜토리얼부터','계정 연동이 풀린 이용자에게 새 계정이 열립니다.',
+    choice('로그인 경로 수정과 자동 복원',7,0,-2),patch('수동 복구 창구 운영',1,-3,-3,'tickets'));
+
+  // 확률 변경 및 바닥 구간 · https://www.yna.co.kr/view/AKR20240814036751030
+  // https://m.inven.co.kr/webzine/wznews.php?idx=294520
+  add('odds','가챠',3,'확률표와 서버 설정이 다르다','패치 후 특정 옵션 조합이 나오지 않는데 공지에는 변경 내역이 없습니다.',
+    choice('판매 중지와 사용 재화 반환',8,0,-9),choice('오류 공개와 대상자 개별 정산',4,-4,-3,'claims'),lowRate);
+  add('floor','가챠',4,'첫 50회에는 당첨자가 없다','내부 검증에서 초반 당첨을 막는 조건이 확인됐습니다. 확률표에는 평균만 적혀 있었습니다.',
+    choice('조건 폐지와 재추첨권 지급',6,-1,-8),choice('배너 철회와 결제 취소',3,-3,-10,'audit'),lowRate);
+  add('pity','가챠',4,'천장까지 딱 한 번 남았는데','픽업 교체 시 누적 횟수가 초기화됐습니다. 이월 공지와 실제 동작이 다릅니다.',
+    choice('기록 복원과 픽업 연장',6,0,-4),choice('누락분을 선택권으로 교환',2,1,-13),lowRate);
+  add('bundle','과금',3,'비싼 팩이 오히려 손해','소액 팩을 여러 번 사는 편이 효율적이라는 비교표가 퍼졌습니다.',
+    choice('대형 팩 증량과 차액 지급',3,1,-8),choice('가격 인하 후 기존 구매자 환급',5,-1,-4),lowRate);
+  add('paid','과금',3,'무료 보석은 사용할 수 없습니다','기념 배너가 유료 전용이라는 사실이 결제 직전에만 표시됩니다.',
+    choice('무료 보석도 허용',1,3,-12),choice('배너 분리와 구매 취소 지원',4,-2,-3),lowRate);
+  add('rush','과금',6,'한 달에 한정 캐릭터만 네 명','연속 한정 픽업에 길드들이 결제 중단을 선언했습니다.',
+    choice('다음 한정 일정 연기',2,2,-12),choice('교환 포인트 통합',6,0,-4),lowRate);
+  // 조작 방식 롤백 · https://genshin.gamedot.org/?board=talk&mid=board&page=21&post=5621&target=view
+  add('spin','밸런스',5,'버그 수정인가, 판매 후 너프인가','한정 캐릭터의 회전 속도를 제한하자 기존 광역 공격이 불가능해졌습니다.',
+    choice('수정 롤백과 보석 지급',5,1,-8),choice('변경 유지와 교환 접수',2,-4,-2,'refund'));
+  add('power','밸런스',6,'풀돌보다 강한 신캐 명함','어제까지 최강이던 캐릭터가 신규 픽업 기본 성능에 밀립니다.',
+    choice('구캐릭터 상향 개발',6,0,-2,'delay'),choice('신캐 체험 기간 연장',2,-5,3,'boycott'));
+  add('boss','밸런스',5,'필수 캐릭터 없으면 입장 거절','신규 레이드가 특정 한정 캐릭터 없이는 공략하기 어렵습니다.',
+    choice('무료 지원 캐릭터 대여',3,1,-7),choice('보스 패턴 재설계',6,-1,-1));
+  add('pass','과금',5,'매일 접속해도 패스 만렙 불가','마지막 보상을 받으려면 추가 결제가 필요하다는 계산이 나왔습니다.',
+    choice('무료 임무 추가',3,1,-8),choice('기간 연장과 구매자 보상',5,-1,-3));
+
+  // 간담회 · https://www.gametoc.co.kr/news/articleView.html?idxno=68322
+  add('notice','운영',3,'대회 공지가 개막 전날 도착','해외 서버에는 일주일 전에 올라온 준비 일정이 국내에서 누락됐습니다.',
+    choice('개막 연기와 참가권 지급',5,-1,-3),patch('일정 유지와 사과 공지',1,-4,-2,'protest'));
+  add('region','운영',4,'같은 점검, 다른 보상','해외 서버의 보상 사진이 올라왔습니다. 국내 지급량의 두 배입니다.',
+    choice('차액 지급과 기준 통일',4,0,-6),patch('지역별 운영 방침 유지',0,-5,-1,'protest'));
+  add('translation','현지화',2,'아군과 적군이 뒤바뀐 스킬 설명','한국어 설명만 보고 뽑았다가 피해를 봤다는 문의가 쌓입니다.',
+    choice('번역 전수 검수와 교환권 지급',6,0,-4),patch('문구 우선 수정',1,-3,-2,'refund'));
+  add('spoiler','운영',4,'공지 썸네일로 최종장 스포일러','예약 게시물이 예정보다 일찍 공개돼 결말이 퍼졌습니다.',
+    choice('이미지 교체와 스포일러 필터',3,-1,-2),choice('스토리 조기 개방',5,1,-5));
+  // 외주 영상 논쟁 · https://www.newsis.com/view/NISX20231201_0002542959
+  add('frame','외주',3,'홍보 영상 한 프레임이 논쟁거리','특정 동작의 의도를 두고 의견이 갈립니다. 제작진 개인을 향한 공격도 시작됐습니다.',
+    choice('원화 공개와 제작진 보호',5,-1,-2),choice('영상 비공개 후 공동 검증',3,-2,-5));
+  add('art','외주',4,'광고 일러스트와 게임 속 얼굴이 다르다','유료 스킨의 실제 모델링이 홍보 이미지와 크게 다릅니다.',
+    choice('모델링 재제작',7,-1,0),choice('판매 중지와 환불',2,-1,-10));
+  add('rating','등급',6,'신규 의상으로 이용 등급 재검토','기존 연령 등급으로는 다음 업데이트를 배포하기 어렵습니다.',
+    choice('연령별 버전 분리',9,0,-1),choice('의상 교체와 재심사',3,-3,-4));
+  add('staff','운영',5,'운영자 계정이 길드전에 등장','테스트용 장비를 착용한 직원이 정식 서버 순위전에 참가했습니다.',
+    choice('권한 회수와 경기 재개최',6,-1,-2),choice('순위 정정과 조사 보고서 공개',3,-3,-2,'audit'));
+  add('reviews','홍보',2,'별점 다섯 개, 오타까지 똑같다','리뷰 대행사에서 작성한 것으로 보이는 후기가 발견됐습니다.',
+    choice('계약 해지와 부정 리뷰 삭제',5,-2,-1),patch('대행사 자체 조사 요청',1,-3,-2,'audit'),recent('review'));
+  add('sponsor','홍보',2,'내돈내산 영상에 광고 계약서 유출','방송인이 받은 재화 지원 내역이 영상에서 빠졌습니다.',
+    choice('지원 내역 공개와 광고 회수',5,-1,-3),choice('정정 방송과 시청자 보상',3,-3,-4),recent('viral'));
+  add('roadmap','개발',6,'쇼케이스에서 약속한 공성전은 어디에','로드맵 기한이 지났지만 대규모 테스트가 끝나지 않았습니다.',
+    choice('공개 테스트 서버 운영',6,0,-3),patch('출시일 재조정',1,-4,-1,'delay'),recent('showcase'));
+  add('merge','서버',10,'통합 서버에서 내 닉네임이 사라진다','두 서버의 동일 닉네임 소유자가 모두 선점권을 요구합니다.',
+    choice('서버 출신 태그 도입',5,0,-2),choice('선점일 기준과 변경권 지급',2,-3,-3));
+
+  // 팬 창작 · https://genshin.hoyoverse.com/en/news/detail/18056
+  // https://nikke-en.com/events/3rdcreatorcontestvoting/
+  function opportunity(...args){add(...args);events.at(-1).good=true}
+  opportunity('fan','팬덤',2,'단역 NPC가 팬아트 순위 1위','대사 세 줄짜리 상점 주인에게 팬들이 이름까지 지어 줬습니다.',
+    choice('작가 허락을 받고 공식 전시',2,5,1),choice('팬 투표로 굿즈 제작',4,2,6,'goods'),recent('community'));
+  opportunity('contest','팬덤',4,'창작 공모전에 작품이 쏟아진다','해외 팬들의 참가 요청으로 심사 규모가 커졌습니다.',
+    choice('다국어 온라인 전시회',4,7,0),choice('수상작 한정 화보집',3,1,6));
+  // https://streamscharts.com/news/phenomena-2020-among-us
+  opportunity('stream','방송',2,'대형 스트리머가 방송 종료를 미뤘다','새벽까지 이어진 도전 방송이 시청 순위 상위권에 올랐습니다.',
+    choice('시청자 참여 서버 개방',3,8,0,'crowd'),choice('방송용 도전 모드 공개',2,3,4),()=>state.skillHistory.slice(-3).includes('viral')?6:1);
+  // https://us.forums.blizzard.com/en/overwatch/t/1049473
+  opportunity('drops','방송',3,'생방송 시청 보상 제휴 제안','플랫폼에서 계정 연동 시청자에게 전용 보상을 배포할 수 있게 됐습니다.',
+    choice('신규 유저용 장비 지급',3,7,-1),choice('기존 팬용 한정 외형 지급',2,2,4,'link'));
+  // https://www.yna.co.kr/view/AKR20240621028700030
+  opportunity('bread','제휴',4,'편의점 콜라보 빵이 오픈런 대열에','캐릭터 스티커를 모으려는 팬들이 입고 시간표를 공유합니다.',
+    choice('전국 추가 생산',5,5,5,'stock'),choice('게임 내 제휴 쿠폰 배포',1,4,1));
+  opportunity('cafe','제휴',5,'예약 30초 만에 매진된 테마 카페','지방 이용자들도 참여할 수 있게 해 달라는 요청이 들어옵니다.',
+    choice('지역 순회 팝업 운영',5,7,2),choice('디저트 세트 온라인 판매',3,1,6,'goods'));
+  // https://genshin.hoyoverse.com/news/detail/15785
+  opportunity('music','공연',6,'보스전 음악이 앙코르를 받았다','오케스트라 공연 영상에 게임 이름을 묻는 댓글이 달립니다.',
+    choice('공연 실황 무료 공개',3,6,0),choice('기념 앨범 예약 판매',2,1,5),recent('showcase'));
+  // https://www.playlostark.com/en-gb/news/articles/jump-start-server-update
+  opportunity('return','복귀',8,'복귀 길드가 단체로 돌아온다','성장 지원 소식에 휴면 계정들이 길드 게시판을 채웠습니다.',
+    choice('복귀 전용 서버 개설',6,9,0,'transfer'),choice('기존 서버 멘토 보상 지급',3,4,2));
+  opportunity('guide','커뮤니티',2,'무과금 공략이 검색 순위에 진입','기본 지급 캐릭터로 보스를 잡는 영상이 퍼지고 있습니다.',
+    choice('공략을 튜토리얼에 반영',2,6,-2),choice('제작자 초청 시연',3,3,3),recent('community'));
+  opportunity('milestone','흥행',3,'다운로드 목표 조기 달성','사전 등록 때 걸었던 마지막 보상이 벌써 해금됐습니다.',
+    choice('추가 무료 10연차',1,7,-5),choice('한정 프로필과 기념 상점',2,2,4),busy);
+  opportunity('cosplay','팬덤',4,'행사장에서 코스프레 행렬이 포착됐다','자발적으로 모인 팬들이 다음 행사에 단체 부스를 요청합니다.',
+    choice('공식 촬영 공간 지원',3,5,1),choice('참가자 동의 후 의상 도감 발매',2,1,5));
+  opportunity('raid','경쟁',5,'세계 최초 클리어가 생중계됐다','마지막 1초를 남긴 역전 영상에 해외 팬까지 몰렸습니다.',
+    choice('다국어 하이라이트 배포',3,6,1),choice('공략팀 기념 외형 판매',2,1,5));
+  opportunity('vote','팬덤',5,'인기 투표에서 저등급 캐릭터 우승','기본 지급 힐러가 한정 캐릭터를 제치고 1위를 차지했습니다.',
+    choice('무료 특별 스토리 제작',4,6,1),choice('우승 기념 스킨 발매',3,1,7));
+  opportunity('feature','흥행',2,'스토어 추천 게임에 선정','이번 주 메인 화면에 노출됩니다. 어떤 장면을 내걸까요?',
+    choice('초보자 모험 영상',2,6,0),choice('한정 픽업 전투 영상',1,2,4));
+  opportunity('anniv','기념일',12,'기념 방송 동시 시청자 신기록','시청자 목표를 모두 달성하고도 방송 시간이 남았습니다.',
+    choice('다음 시즌 선공개',3,6,2),choice('한정 상품 예약 개시',2,1,6),recent('showcase'));
+  opportunity('meme','커뮤니티',2,'실패 대사가 국민 짤이 됐다','강화 실패 화면을 편집한 영상이 게임 밖에서도 유행합니다.',
+    choice('무료 스티커 배포',1,4,0),choice('성우 재녹음과 감정표현 판매',3,2,5));
+
+  // 후속 사건은 해당 선택을 확정한 경우에만 등장한다.
+  function follow(id,name,desc,a,b,good=false){
+    add(id,'후속',Infinity,name,desc,a,b);
+    events.at(-1).good=good;
+  }
+  follow('reopen','신규 판매 재개를 기다리는 사람들','대기열이 안정됐습니다. 예약 명단에 신규 가입 희망자가 가득합니다.',choice('단계적 초대',1,4,2),choice('전면 재개와 서버 증설',6,8,3),true);
+  follow('tickets','상담 대기만 사흘째','복구 문의가 쌓여 일반 결제 문의까지 밀립니다.',choice('상담 인력 증원',5,0,-2),choice('처리 순번과 예상 시간 공개',1,-3,-4));
+  follow('debt','보석 잔액이 마이너스','초과 지급분을 쓴 계정은 복귀해도 한동안 뽑기를 못 합니다.',choice('잔여 차감 면제',2,1,-8),choice('분할 차감 도입',3,-2,-2));
+  follow('market','거래 재개 첫날 매물 부족','복제 장비를 회수한 뒤 정상 장비 가격까지 뛰었습니다.',choice('획득처 임시 확대',2,1,-6),choice('거래 수수료 면제',1,-2,-3));
+  follow('appeal','작업장 명단에 랭킹 1위가','정상 이용자의 장시간 플레이까지 제재에 걸렸습니다.',choice('전수 재심과 이용권 연장',6,1,-2),choice('이의 신청 우선 심사',2,-3,-2));
+  follow('claims','정산 기준에서 빠진 선물 구매자','선물한 사람과 받은 사람 중 누구에게 반환할지 문의가 몰립니다.',choice('양측에 별도 보상',5,0,-5),choice('결제자 환급과 수령자 안내',2,-2,-3));
+  follow('audit','이용자 대표가 외부 검증을 요청','사내 조사만으로는 신뢰하기 어렵다는 공개 서한이 도착했습니다.',choice('외부 검증 의뢰',7,1,-1),choice('익명화한 운영 기록 공개',3,-2,-2));
+  follow('refund','교환 창구에 환불 요청 쇄도','대체 캐릭터가 이미 있다는 구매자들이 결제 취소를 원합니다.',choice('희망자 환불',2,0,-9),choice('다음 픽업까지 교환 범위 확대',4,-2,-3));
+  follow('delay','개발 일정이 한 칸씩 밀린다','작업 인력이 부족해 신규 지역 공개일을 맞추기 어렵습니다.',choice('추가 개발팀 계약',8,0,-1),choice('복각 이벤트로 빈자리 채우기',1,-3,-5));
+  follow('boycott','상위 길드 결제 인증 릴레이 중단','길드장들이 기존 캐릭터의 활용처를 요구합니다.',choice('구캐 전용 도전전 제작',6,0,-4),choice('무료 한계돌파 지원',2,1,-11));
+  follow('protest','본사 앞에 시위 차량이 도착했다','이용자 대표가 운영 책임자와의 공개 질의응답을 요구합니다.',choice('책임자 생방송 간담회',5,0,-3),choice('서면 답변과 개선 일정 공개',2,-3,-2));
+  follow('goods','예약 수량이 제작 한도를 넘었다','추가 주문을 받으려면 생산 라인을 더 확보해야 합니다.',choice('추가 생산 계약',5,3,6),choice('예약 순차 발송',1,1,3),true);
+  follow('crowd','방송 유입으로 초보 마을 마비','한 채널에 이용자가 몰려 첫 퀘스트 진행이 막혔습니다.',choice('임시 채널 추가',4,1,-1),choice('입장 인원 제한',0,-3,-2));
+  follow('link','시청 완료인데 보상이 안 온다','플랫폼과 게임의 연동 기록이 일부 누락됐습니다.',choice('시청 기록 재동기화',4,0,-1),choice('전체 시청자 쿠폰 발급',1,1,-6));
+  follow('stock','재입고 물량까지 완판','유통사가 제휴 기간 연장을 제안했습니다.',choice('스티커 2탄 계약',4,3,6),choice('남은 쿠폰 온라인 배포',1,4,0),true);
+  follow('transfer','복귀 서버 졸업 시즌','성장한 신규 길드들이 기존 서버 친구들과 함께하고 싶어 합니다.',choice('무료 단체 이전 지원',4,5,2),choice('서버 간 매칭 개방',2,2,3),true);
+
+  // 게임용 가정. 초기 매출은 기존 200만 × 5,000원과 동일하다.
+  // 결제 상태 분리 https://docs.unity.com/en-us/analytics/audiences/standard-audiences
+  const tiers=[
+    {name:'무과금',initial:1800000,price:0},
+    {name:'소과금',initial:140000,price:10000},
+    {name:'중과금',initial:50000,price:60000},
+    {name:'핵과금',initial:10000,price:560000}
   ];
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  const limit=(v,lo=0,hi=100)=>Math.max(lo,Math.min(hi,v));
+  // 연휴와 신작 https://sensortower.com/ja/blog/2024-gw-mobile-games-in-japan
+  // https://sensortower.com/ja/blog/new-game-magia-exedra-JP
+  const markets=[
+    {name:'연휴 특수',u:.018,r:.04,groups:['제휴','기념일'],delta:{buzz:2}},
+    {name:'대형 경쟁작 출시',u:-.025,r:-.02,groups:['경쟁','복귀'],delta:{buzz:-4}},
+    {name:'서브컬처 열풍',u:.014,r:.01,groups:['팬덤','공연','방송'],delta:{buzz:4}},
+    {name:'소비 위축',u:0,r:-.06,groups:['과금','가챠'],delta:{fatigue:3}},
+    {name:'확률 공개 집중 점검',u:0,r:-.01,groups:['가챠','홍보'],delta:{risk:4}},
+    {name:'해외 진출 붐',u:.025,r:0,groups:['현지화','서버'],delta:{load:4}}
+  ];
+  function calendar(){
+    const pool=markets.slice(), plan=[];
+    while(pool.length)plan.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);
+    return plan;
+  }
+  const period=()=>Math.floor((state.turn-1)/5);
+  const market=()=>state.plan[period()];
+  // 운영 부담과 QA https://www.playlostark.com/en-gb/news/articles/2023-roadmap-part-3
+  // https://na.finalfantasyxiv.com/lodestone/topics/detail/543305a31fe801d5df3a29ef2cea581e00b46761
+  // https://www.ftc.gov/business-guidance/blog/2025/01/level-tips-businesses-ftcs-settlement-genshin-impact-developer-hoyoverse
+  const stats={
+    trust:['신뢰도',60,'높을수록 이탈 감소·결제 전환 증가',true],
+    buzz:['시장 관심도',50,'높을수록 유입·호재 증가',true],
+    fatigue:['과금 피로',10,'결제 축소·과금 논란 증가'],
+    load:['개발팀 피로',15,'개발 지연·기술 부채 증가'],
+    debt:['기술 부채',10,'서버 장애·이탈 증가'],
+    risk:['규제 위험',5,'적발 확률·조사 사건 증가']
+  };
+  const keys=Object.keys(stats);
+  const policies=[
+    ['기본 운영',0,{}],['공개 질의응답',3,{trust:7,load:2}],
+    ['무료 재화 지원',4,{fatigue:-12,trust:2}],['개발팀 휴식',2,{load:-15,buzz:-3}],
+    ['서버 정비',5,{debt:-15,load:3}],['외부 감사',5,{risk:-14,trust:2}],
+    ['팬 행사',4,{buzz:12,load:4}]
+  ];
+  const campaigns={
+    community:{buzz:8,trust:2},review:{buzz:5,risk:15,trust:-3},
+    viral:{buzz:12,risk:7},showcase:{buzz:16,load:16}
+  };
+  const themes={
+    fatigue:['과금','가챠','밸런스'],load:['개발','외주','현지화'],
+    debt:['서버','기술','경제'],risk:['가챠','홍보','등급']
+  };
+  function weight(e){
+    let w=e.weight()*(market().groups.includes(e.group)?2:1);
+    for(const [k,groups] of Object.entries(themes)){
+      if(groups.includes(e.group))w*=1+state.ops[k]/50;
+    }
+    return w;
+  }
+  function eventDelta(e,c){
+    if(!c)return {};
+    if(c.temp)return {trust:-6,debt:9,risk:3};
+    const first=c===e.options[0];
+    if(e.good)return first?{buzz:7,load:4}:{buzz:3,fatigue:2};
+    const d={trust:c.u>=-.01?4:-2};
+    if(themes.debt.includes(e.group)||['market','crowd','tickets','link'].includes(e.id)){
+      d.debt=first?-9:-3; d.load=first?6:2;
+    }
+    if(themes.fatigue.includes(e.group)||['refund','boycott','claims'].includes(e.id))d.fatigue=c.r<-.04?-8:3;
+    if(themes.risk.includes(e.group)||['audit','staff','protest'].includes(e.id))d.risk=first?-8:-3;
+    if(themes.load.includes(e.group)||['spin','boss','power','delay'].includes(e.id))d.load=first?8:3;
+    if(e.id==='delay'&&first)d.load=-12;
+    return d;
+  }
+  const signed=n=>(n>0?'+':'')+n;
+  const describe=d=>Object.entries(d).filter(([,v])=>v).map(([k,v])=>stats[k][0]+' '+signed(v)).join(' · ');
+  function projectOps(caught=0){
+    const s=state.ops, e=state.issues[0], rate=state.ssr;
+    const delta={trust:0,buzz:-2,fatigue:-2,load:-3,debt:s.load>=60?5:-1,risk:-2};
+    const add=d=>{for(const [k,v] of Object.entries(d))delta[k]+=v};
+    add(market().delta);
+    if(rate<=.03)add({fatigue:12,trust:-4});
+    else if(rate<.06)add({fatigue:5});
+    else if(rate>=.08)add({trust:2,fatigue:-4});
+    if(Math.abs(rate-state.prevSSR)>=.03-1e-9)add({risk:6,trust:-2});
+    if(state.users>3500000)add({debt:3});
+    if(state.selectedSkill)add(campaigns[state.selectedSkill]);
+    if(e)add(eventDelta(e,state.issueChoices[e.id]));
+    add(policies[state.policy][2]);
+    if(caught)add({trust:-7*caught,risk:10*caught});
+    return Object.fromEntries(keys.map(k=>[k,limit(s[k]+delta[k])]));
+  }
+  // 한 턴에는 인접한 한 계층으로만 이동. 신규 유입은 이동 처리 후 합산.
+  function settleAudience(counts,s,m,u,r,group){
+    const trust=(s.trust-60)/100, stress=(s.fatigue-10)/100;
+    const appeal=(s.buzz-50)/100, faults=(s.debt-10)/100;
+    const loss=themes.fatigue.includes(group)?[.65,1,1.35,1.65]:[1.1,1,.85,.75];
+    const change=counts.map((n,i)=>Math.round(n*limit(
+      Math.min(0,u)*loss[i]+Math.min(0,m.u)+Math.min(0,appeal)*.04+
+      Math.min(0,trust)*.035-Math.max(0,faults)*.025-Math.max(0,stress)*[.004,.012,.022,.032][i]+
+      Math.max(0,trust)*.035,-1,0)));
+    const kept=counts.map((n,i)=>n+change[i]);
+    const room=MARKET_CAP-sum(kept);
+    const joins=limit(Math.round(sum(counts)*(Math.max(0,u)+Math.max(0,m.u)+Math.max(0,appeal)*.04)*room/MARKET_CAP),0,room);
+    const incoming=[0,.06,.018,.002].map(p=>Math.floor(joins*p));
+    incoming[0]=joins-sum(incoming);
+    const flow=kept.map((n,i)=>n+incoming[i]);
+    const up=[],down=[];
+    for(let i=0;i<3;i++){
+      const base=[.0028,.006,.003][i];
+      up[i]=Math.round(kept[i]*base*limit(1+trust-stress*.8+m.r*2,0,2));
+      down[i]=Math.round(kept[i+1]*base*tiers[i].initial/tiers[i+1].initial*
+        limit(1-trust+stress*1.8-m.r*2,0,4));
+      flow[i]+=down[i]-up[i]; flow[i+1]+=up[i]-down[i];
+    }
+    const sales=flow.map((n,i)=>Math.round(n*tiers[i].price*
+      Math.max(.05,1+r*[0,.75,1,1.1][i]+m.r-stress*[0,.04,.08,.12][i])));
+    return {counts:flow,sales,up,down,joins,leaves:sum(counts)-sum(kept)};
+  }
+
+  function renderStudio(){
+    const m=market(),next=state.plan[period()+1],a=state.audience;
+    $("season").innerHTML=`<strong>${m.name}</strong> · ${period()*5+1}~${period()*5+5}턴
+      <span>유저 ${pct(m.u)} · 객단가 ${pct(m.r)} · 매 턴 ${describe(m.delta)}</span>
+      <span>${m.groups.join('·')} 사건 가중치 2배${next?'　/　다음 '+next.name:'　/　마지막 시즌'}</span>`;
+    const total=sum(a.sales);
+    $("audience").innerHTML=tiers.map((t,i)=>`<tr>
+      <th>${t.name}</th><td>${a.counts[i].toLocaleString('ko-KR')}</td>
+      <td>${eok(a.sales[i])}</td><td>${total?(100*a.sales[i]/total).toFixed(1):0}%</td></tr>`).join('');
+    $("flows").textContent=state.lastProfit===null?'시작 기준 매출 · 결산 후 실제 계층별 매출을 표시합니다.':
+      `유입 ${people(a.joins)} · 이탈 ${people(a.leaves)} · 결제 시작 ${people(a.up[0])} · 결제 중단 ${people(a.down[0])} · 과금 확대 ${people(a.up[1]+a.up[2])} · 축소 ${people(a.down[1]+a.down[2])}`;
+    const forecast=state.gameOver?state.ops:projectOps();
+    $("meters").innerHTML=keys.map(k=>{
+      const [label,,hint,positive]=stats[k],v=state.ops[k],diff=forecast[k]-v;
+      const color=(positive?v:100-v)>=60?'good':(positive?v:100-v)<35?'bad':'warn';
+      return `<div class="meter"><strong>${label}</strong> <b class="${color}">${v}</b> ${diff?'→ '+forecast[k]:''}
+        <div class="progress"><div class="${color}" style="background:currentColor;width:${v}%"></div></div>
+        <small>${hint}</small></div>`;
+    }).join('');
+    $("policy").value=state.policy;
+    const plan=describe(policies[state.policy][2])||'추가 비용 없음';
+    const changes=describe(Object.fromEntries(keys.map(k=>[k,forecast[k]-state.ops[k]])));
+    $("policyNote").textContent=plan+(changes?' / 이번 턴 전체 예상 변화 · '+changes:'');
+  }
+
+  function drawEvent(){
+    if(state.turn===1)return [];
+    if(state.pending?.due===state.turn){
+      const {id,origin}=state.pending;
+      state.pending=null;
+      return [{...events.find(e=>e.id===id),origin}];
+    }
+    if(Math.random()>=.46)return [];
+    const good=Math.random()<limit(.29+(state.ops.buzz-50)*.002+(state.ops.trust-60)*.001,.1,.5);
+    const pool=events.filter(e=>e.start<=state.turn && e.weight()>0 && !!e.good===good && !state.seen.has(e.id));
+    if(!pool.length)return [];
+    let ticket=Math.random()*pool.reduce((sum,e)=>sum+weight(e),0);
+    const event=pool.find(e=>(ticket-=weight(e))<0) || pool.at(-1);
+    state.seen.add(event.id);
+    return [event];
+  }
 
   const skillDefs = [
     {id:"community", name:"커뮤니티 홍보", cost:5, uses:3, u:[0.03,0.06], r:[0.00,0.03], text:"저위험 성장 투자"},
@@ -188,9 +535,11 @@
 
   function init(){
     state = {
-      turn:1, users:2000000, cash:80*EOK, cumulative:0, warnings:0,
+      turn:1, users:sum(tiers.map(t=>t.initial)),plan:calendar(),policy:0,
+      ops:Object.fromEntries(keys.map(k=>[k,stats[k][1]])),
+      audience:{counts:tiers.map(t=>t.initial),sales:tiers.map(t=>t.initial*t.price)}, cash:80*EOK, cumulative:0, warnings:0,
       ssr:0.07, prevSSR:0.07, ssrHistory:[0.07],
-      issues:[], issueChoices:{}, selectedSkill:null,
+      issues:[], issueChoices:{}, seen:new Set(), pending:null, selectedSkill:null,
       skillUses:Object.fromEntries(skillDefs.map(s=>[s.id,0])),
       skillHistory:[], tempHistory:[],
       incidents:{review:0, ad:0, probability:0},
@@ -222,22 +571,16 @@
   }
 
   function beginTurn(){
-    state.issues = [];
     state.issueChoices = {};
     state.selectedSkill = null;
 
-    issueTypes.forEach((it,idx)=>{
-      if(Math.random()<0.08){
-        state.issues.push({...it, key:`${state.turn}-${idx}`});
-      }
-    });
-
+    state.policy=0;
+    if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
+    state.issues=drawEvent();
     render();
-    if(state.issues.length){
-      log(`턴 ${state.turn} 이슈`, `${state.issues.length}개의 운영 이슈가 발생했습니다.`, "warn");
-    } else {
-      log(`턴 ${state.turn}`, "특별한 운영 이슈 없이 시작합니다.", "good");
-    }
+    const e=state.issues[0];
+    if(e) log(`턴 ${state.turn} · ${e.good?'호재':'위기'}`,e.name,e.good?'good':'warn');
+    else log(`턴 ${state.turn}`,state.turn===1?'정식 출시 · 첫 턴은 운영 사건이 없습니다.':'별다른 사건 없이 시작합니다.', 'good');
   }
 
   function render(){
@@ -262,39 +605,52 @@
     $("forecastRevenue").className=f.r>=0?"good":"bad";
     $("marketSat").textContent=`${(state.users/MARKET_CAP*100).toFixed(0)}% (${people(state.users)} / 500만)`;
 
+    renderStudio();
     renderIssues();
     renderSkills();
     renderIncidents();
 
-    const unresolved = state.issues.some(i=>!state.issueChoices[i.key]);
+    const unresolved = state.issues.some(i=>!state.issueChoices[i.id]);
     $("nextTurn").disabled = unresolved || state.gameOver;
-    $("actionTip").textContent = unresolved ? "모든 이슈의 대응을 선택해야 결산할 수 있습니다." : (state.selectedSkill ? `${skillDefs.find(s=>s.id===state.selectedSkill).name} 사용 예정` : "스킬은 선택하지 않아도 됩니다.");
+    $("actionTip").textContent = unresolved ? "사건 대응을 선택하면 결산할 수 있습니다." : (state.selectedSkill ? `${skillDefs.find(s=>s.id===state.selectedSkill).name} 사용 예정` : "스킬은 선택하지 않아도 됩니다.");
+  }
+
+  function consequence(c){
+    if(!c.next || state.turn>=MAX_TURNS || state.seen.has(c.next))return null;
+    return events.find(e=>e.id===c.next);
+  }
+
+  function impact(c){
+    return `${c.cost}억 · 유저 ${pct(c.u)} · 객단가 ${pct(c.r)}`;
   }
 
   function renderIssues(){
-    const box=$("issues");
+    const box=$("issues"), e=state.issues[0];
     box.innerHTML="";
-    $("noIssue").style.display=state.issues.length?"none":"block";
-    state.issues.forEach(it=>{
-      const choice=state.issueChoices[it.key];
-      const div=document.createElement("div");
-      div.className="issue";
-      let mult = (it.lowSSRBonus && state.ssr<=0.03) ? 1.5 : 1;
-      div.innerHTML=`
-        <h3>⚠ ${it.name}</h3>
-        <p>${it.desc}<br>기본 피해: 유저 ${pct(it.u*mult)}, 매출 ${pct(it.r*mult)}${mult>1?` <span class="bad">(낮은 SSR로 피해 1.5배)</span>`:""}</p>
-        <div class="btnRow">
-          <button class="${choice==="real"?"primary":"secondary"}" data-key="${it.key}" data-choice="real">실질 해결 · 6억 · 피해 85% 감소</button>
-          <button class="${choice==="temp"?"primary":"danger"}" data-key="${it.key}" data-choice="temp">임시 해결 · 1억 · 피해 30% 감소</button>
-        </div>`;
-      box.appendChild(div);
-    });
-    box.querySelectorAll("button").forEach(btn=>{
-      btn.onclick=()=>{
-        state.issueChoices[btn.dataset.key]=btn.dataset.choice;
-        render();
-      };
-    });
+    $("noIssue").style.display=e?"none":"block";
+    $("noIssue").textContent=state.turn===1?"정식 출시! 첫 턴은 사건 없이 시작합니다.":"이번 턴에는 운영 사건이 없습니다.";
+    if(!e)return;
+    const card=document.createElement("div");
+    card.className="issue"+(e.good?" positive":"");
+    card.innerHTML=`
+      <div class="tag ${e.good?'good':'warn'}">${e.good?'호재':'위기'} · ${e.group}</div>
+      <h3>${e.name}</h3>
+      <p>${e.origin?'지난 턴 선택 · '+e.origin+'<br>':''}${e.desc}</p>`;
+    for(const c of e.options){
+      const btn=document.createElement("button"), next=consequence(c);
+      btn.className="response";
+      btn.setAttribute("aria-pressed",state.issueChoices[e.id]===c);
+      btn.innerHTML=`${c.label}${c.temp?' · 임시 대응':''}
+        <span>${impact(c)}</span><span>${describe(eventDelta(e,c))}</span>${next?'<small>다음 턴 → '+next.name+'</small>':''}`;
+      btn.onclick=()=>{state.issueChoices[e.id]=c;render()};
+      card.appendChild(btn);
+    }
+    const hint=document.createElement("div");
+    hint.className="rules";
+    hint.textContent="유저와 객단가는 계층별 반응 전 기준치입니다. 운영 상태 변화는 다음 턴부터 적용됩니다."+
+      (e.options.some(c=>c.temp)?" 임시 대응이 두 턴 연속이면 40% 확률로 무응답 논란이 발생합니다.":"");
+    card.appendChild(hint);
+    box.appendChild(card);
   }
 
   function renderSkills(){
@@ -308,7 +664,7 @@
       btn.disabled=left<=0;
       btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>
         <span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>
-        <span>${s.text} · 남은 횟수 ${left}/${s.uses}</span>`;
+        <span>${s.text} · ${describe(campaigns[s.id])} · 남은 횟수 ${left}/${s.uses}</span>`;
       btn.onclick=()=>{
         state.selectedSkill = state.selectedSkill===s.id ? null : s.id;
         render();
@@ -326,6 +682,7 @@
   }
 
   function addIncident(type,label){
+    state.caught++;
     state.incidents[type]++;
     log(label, `누적 ${state.incidents[type]}회`, "bad");
     if(state.incidents[type]>=3){
@@ -367,20 +724,20 @@
 
     const recentSkills=[...state.skillHistory.slice(-2), state.selectedSkill].filter(Boolean);
     const reviewCount=recentSkills.filter(x=>x==="review").length;
-    if(reviewCount>=2 && Math.random()<0.35){
+    if(reviewCount>=2 && Math.random()<0.35+state.ops.risk*.003){
       const uv=-rand(0.05,0.10), rv=-rand(0.05,0.10);u+=uv;r+=rv;
       addIncident("review","🕵️ 리뷰 조작 적발");
       log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
     }
 
     const viralCount=recentSkills.filter(x=>x==="viral").length;
-    if(viralCount>=2 && Math.random()<0.40){
+    if(viralCount>=2 && Math.random()<0.40+state.ops.risk*.003){
       const uv=-rand(0.10,0.15), rv=-rand(0.10,0.15);u+=uv;r+=rv;
       addIncident("ad","📢 뒷광고 적발");
       log("적발 피해", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
     }
 
-    const recentTemps=[...state.tempHistory.slice(-1), state.issues.some(i=>state.issueChoices[i.key]==="temp")];
+    const recentTemps=[...state.tempHistory.slice(-1), state.issues.some(i=>state.issueChoices[i.id]?.temp)];
     if(recentTemps.length>=2 && recentTemps.every(Boolean) && Math.random()<0.40){
       const uv=-rand(0.03,0.08), rv=-rand(0.03,0.08);u+=uv;r+=rv;
       log("🙈 무응답 운영 논란", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
@@ -390,9 +747,9 @@
     if(ssrSeq.length>=3){
       let rapid=0;
       for(let i=1;i<ssrSeq.length;i++){
-        if(Math.abs(ssrSeq[i]-ssrSeq[i-1])>=0.03) rapid++;
+        if(Math.abs(ssrSeq[i]-ssrSeq[i-1])>=0.03-1e-9) rapid++;
       }
-      if(rapid>=2 && Math.random()<0.40){
+      if(rapid>=2 && Math.random()<0.40+state.ops.risk*.003){
         const uv=-rand(0.15,0.25), rv=-rand(0.15,0.25);u+=uv;r+=rv;
         addIncident("probability","🎲 확률 조작 의심");
         log("의심 확산", `유저 ${pct(uv)}, 매출 ${pct(rv)}`, "bad");
@@ -403,30 +760,28 @@
 
   function settleTurn(){
     if(state.gameOver) return;
-    if(state.issues.some(i=>!state.issueChoices[i.key])) return;
+    if(state.issues.some(i=>!state.issueChoices[i.id])) return;
 
-    let userMod=0, revenueMod=0, extraCost=0;
+    state.caught=0;
+    let userMod=0, revenueMod=0, extraCost=policies[state.policy][1]*EOK;
 
     const baseSSR=interpolateSSR(state.ssr);
     userMod += baseSSR.u;
     revenueMod += baseSSR.r;
 
-    // 운영 이슈 피해
     let anyTemp=false;
-    state.issues.forEach(it=>{
-      const choice=state.issueChoices[it.key];
-      const mult=(it.lowSSRBonus && state.ssr<=0.03)?1.5:1;
-      if(choice==="real"){
-        extraCost += 6*EOK;
-        userMod += it.u*mult*0.15;
-        revenueMod += it.r*mult*0.15;
-      } else {
-        extraCost += 1*EOK;
-        userMod += it.u*mult*0.70;
-        revenueMod += it.r*mult*0.70;
-        anyTemp=true;
+    for(const e of state.issues){
+      const c=state.issueChoices[e.id], next=consequence(c);
+      extraCost+=c.cost*EOK;
+      userMod+=c.u;
+      revenueMod+=c.r;
+      anyTemp ||= !!c.temp;
+      if(next){
+        state.pending={id:next.id,due:state.turn+1,origin:c.label};
+        state.seen.add(next.id);
       }
-    });
+      log(e.name,c.label+' · '+impact(c)+(next?' → 다음 턴 '+next.name:''),e.good?'good':'warn');
+    }
 
     // 스킬
     if(state.selectedSkill){
@@ -441,17 +796,14 @@
     const ue=rollUserEvents(); userMod+=ue.u; revenueMod+=ue.r;
     const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
 
-    // 양수 유저 변화는 시장 포화에 따라 감쇠
-    let appliedUserMod=userMod;
-    if(appliedUserMod>0){
-      const saturation=Math.max(0,1-state.users/MARKET_CAP);
-      appliedUserMod*=saturation;
-    }
-
     const oldUsers=state.users;
-    state.users = Math.max(0, Math.min(MARKET_CAP, Math.round(state.users*(1+appliedUserMod))));
-
-    const revenue = state.users * 5000 * Math.max(0.05,1+revenueMod);
+    state.audience=settleAudience(state.audience.counts,state.ops,market(),userMod,revenueMod,state.issues[0]?.group);
+    state.users=sum(state.audience.counts);
+    const revenue=sum(state.audience.sales);
+    const updated=projectOps(state.caught);
+    const change=describe(Object.fromEntries(keys.map(k=>[k,updated[k]-state.ops[k]])));
+    log(policies[state.policy][0]+' · '+policies[state.policy][1]+'억',change||'운영 상태 유지','warn');
+    state.ops=updated;
     const variableCost = state.users * 3000;
     const fixedCost = 27*EOK;
     const totalCost = variableCost+fixedCost+extraCost;
@@ -518,6 +870,8 @@
     $("log").prepend(div);
   }
 
+  $("policy").innerHTML=policies.map(([label,cost],i)=>`<option value="${i}">${label} · ${cost}억</option>`).join('');
+  $("policy").onchange=()=>{state.policy=Number($("policy").value);renderStudio()};
   $("ssrSlider").addEventListener("input",e=>{
     state.ssr=parseFloat(e.target.value);
     render();
@@ -531,3 +885,4 @@
 </script>
 </body>
 </html>
+
