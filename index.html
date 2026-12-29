@@ -50,7 +50,9 @@
   .primary{background:linear-gradient(90deg,var(--accent),#6d5dfc);color:white}
   .secondary{background:#27324e;color:white}
   .danger{background:#4b1f2b;color:#ffdbe3}
-  .skillGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
+  .skillGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+  .skill span.penalty{color:var(--warn);margin-top:4px}
+  @media(max-width:560px){.skillGrid .skill{padding:9px;font-size:14px;word-break:keep-all;overflow-wrap:anywhere}}
   .skill{background:#10182a;border:1px solid var(--line);padding:12px;border-radius:13px;text-align:left}
   .skill strong{color:var(--text);display:block;margin-bottom:4px}
   .skill span{display:block;color:var(--muted);font-size:12px;line-height:1.4}
@@ -76,7 +78,7 @@
   .resultBox .mini{font-size:14px}
   .rules{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}
   @media(max-width:900px){.grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.title{flex-direction:column}.goalBox{width:100%}}
-  @media(max-width:560px){.wrap{padding:12px}.skillGrid,.forecast,.resultBox{grid-template-columns:1fr}.sliderRow{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi .value{font-size:17px}}
+  @media(max-width:560px){.wrap{padding:12px}.forecast,.resultBox{grid-template-columns:1fr}.sliderRow{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.kpi .value{font-size:17px}}
   .issue.positive{border-left-color:var(--good)}
   .issue h3{margin-top:8px;word-break:keep-all}
   .response{background:var(--panel2);color:var(--text);display:block;width:100%;text-align:left;margin-top:7px;font-size:14px}
@@ -135,8 +137,8 @@
   <div class="grid">
     <div>
       <section class="panel">
-        <h2 class="sectionTitle">1. 이번 턴 SSR 확률</h2>
         <div id="season"></div>
+        <h2 class="sectionTitle" style="margin-top:14px">1. 이번 턴 SSR 확률</h2>
         <div class="sliderRow">
           <input id="ssrSlider" type="range" min="0.01" max="0.10" step="0.001" value="0.07">
           <div class="ssrBadge" id="ssrValue">0.070%</div>
@@ -175,6 +177,7 @@
 
       <section class="panel" style="margin-top:14px">
         <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
+        <p class="rules">무료 스킬은 횟수 제한이 없습니다. 같은 스킬을 최근 3턴 안에 썼다면 이번에 불이익이 생깁니다. 두 번 이상 썼다면 불이익이 2배가 됩니다.</p>
         <div class="skillGrid" id="skills"></div>
         <div class="statusLine" id="incidentStatus"></div>
         <div class="rules" id="opsPreview"></div>
@@ -460,7 +463,11 @@
     else if(rate>=.08)add({trust:2,fatigue:-4});
     if(Math.abs(rate-state.prevSSR)>=.03-1e-9)add({risk:6,trust:-2});
     if(state.users>3500000)add({debt:3});
-    if(state.selectedSkill)add(skillDefs.find(s=>s.id===state.selectedSkill).ops);
+    if(state.selectedSkill){
+      const skill=skillDefs.find(s=>s.id===state.selectedSkill);
+      add(skill.ops);
+      add(repeatPenalty(skill).ops);
+    }
     if(e)add(eventDelta(e,state.issueChoices[e.id]));
     if(caught)add({trust:-7*caught,risk:10*caught});
     return Object.fromEntries(keys.map(k=>[k,limit(s[k]+delta[k])]));
@@ -767,12 +774,24 @@
     {id:"review", name:"리뷰 조작", cost:2, ops:{buzz:5,risk:15,trust:-3}, uses:4, u:[0.00,0.02], r:[0.08,0.12], text:"단기 매출 강화 · 적발 위험"},
     {id:"viral", name:"인플루언서 바이럴", cost:8, ops:{buzz:12,risk:7}, uses:2, u:[0.05,0.08], r:[0.04,0.07], text:"공격적 성장 · 뒷광고 위험"},
     {id:"showcase", name:"쇼케이스 & 팬 행사", cost:15, ops:{buzz:28,load:20}, uses:2, u:[0.07,0.12], r:[0.06,0.10], text:"팬 행사 포함"},
-    {id:"qa", name:"공개 질의응답", cost:3, ops:{trust:7,load:2}},
-    {id:"gift", name:"무료 재화 지원", cost:4, ops:{fatigue:-12,trust:2}, text:"무료 뽑기권 10장 지급"},
-    {id:"rest", name:"개발팀 휴식", cost:2, ops:{load:-15,buzz:-3}},
-    {id:"maintenance", name:"서버 정비", cost:5, ops:{debt:-15,load:3}},
-    {id:"audit", name:"외부 감사", cost:5, ops:{risk:-14,trust:2}}
-  ];
+    {id:"qa", name:"유튜브 라이브 Q&A", cost:0, ops:{trust:7,buzz:4,load:2}, repeat:{trust:-8,buzz:-6}, reason:"반복 답변에 시청자 실망"},
+    {id:"gift", name:"무료 재화 지원", cost:0, ops:{fatigue:-12,trust:2}, text:"무료 뽑기권 10장 지급", repeat:{}, loss:{r:-.05}, reason:"결제 미루기"},
+    {id:"rest", name:"개발팀 휴식", cost:0, ops:{load:-15,buzz:-3}, repeat:{buzz:-6,trust:-3}, reason:"업데이트 공백"},
+    {id:"maintenance", name:"서버 정비", cost:0, ops:{debt:-15,load:3}, repeat:{trust:-3}, loss:{u:-.02}, reason:"잦은 점검으로 이탈"},
+    {id:"audit", name:"외부 감사", cost:5, uses:2, ops:{risk:-14,trust:2}},
+    // https://www.asa.org.uk/news/don-t-hate-the-player-hate-the-game-play-misleading-gameplay-in-videogame-ads.html
+    {id:"fakeAd", name:"가짜 플레이 광고", cost:3, uses:3, ops:{buzz:9,risk:12,trust:-4}, u:[.06,.10], r:[-.04,-.02], text:"실제 게임과 다른 광고로 유입 증가"}
+  ].sort((a,b)=>a.cost-b.cost);
+
+  const price=s=>s.cost?s.cost+'억':'0원';
+  const fakeAdRisk=()=>.25+state.ops.risk*.003;
+  function repeatPenalty(s,preview=false){
+    const level=preview?1:s.repeat?Math.min(2,state.skillHistory.slice(-3).filter(id=>id===s.id).length):0;
+    const ops=Object.fromEntries(Object.entries(s.repeat||{}).map(([k,v])=>[k,v*level]));
+    const u=(s.loss?.u||0)*level,r=(s.loss?.r||0)*level;
+    const text=[describe(ops),u&&'유저 '+pct(u),r&&'객단가 '+pct(r)].filter(Boolean).join(' · ');
+    return {ops,u,r,text:level?s.reason+' · '+text:''};
+  }
 
   let state;
 
@@ -791,7 +810,7 @@
       issues:[], issueChoices:{}, seen:new Set(), pending:null, selectedSkill:null,
       skillUses:Object.fromEntries(skillDefs.map(s=>[s.id,0])),
       skillHistory:[], tempHistory:[],
-      incidents:{review:0, ad:0, probability:0},
+      incidents:{fakeAd:0,review:0, ad:0, probability:0},
       lastProfit:null, lastUserDelta:null, gameOver:false
     };
     $("overlay").classList.remove("show");
@@ -913,10 +932,13 @@
       btn.className="skill"+(state.selectedSkill===s.id?" selected":"");
       btn.disabled=left<=0;
       btn.setAttribute("aria-pressed",state.selectedSkill===s.id);
-      const growth=s.u?`<span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>`:"";
-      const remaining=s.uses?`남은 횟수 ${left}/${s.uses}`:"횟수 제한 없음";
-      btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>${growth}
-        <span>${describe(s.ops)}</span><span>${s.text?s.text+" · ":""}${remaining}</span>`;
+      const growth=s.u?`<span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 객단가 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>`:"";
+      const remaining=s.uses?`남은 횟수 ${left}/${s.uses}`:"무제한";
+      const penalty=repeatPenalty(s);
+      const notice=s.id==='fakeAd'?`적발 ${(fakeAdRisk()*100).toFixed(1)}% · 유저 -15% · 객단가 -10%`:penalty.text;
+      btn.innerHTML=`<strong>${s.name} · ${price(s)}</strong>${growth}
+        <span>${describe(s.ops)}</span><span>${s.text?s.text+" · ":""}${remaining}</span>
+        ${notice?'<span class="penalty">'+notice+'</span>':s.repeat?'<span>반복 시 · '+repeatPenalty(s,true).text+'</span>':''}`;
       btn.onclick=()=>{
         state.selectedSkill = state.selectedSkill===s.id ? null : s.id;
         render();
@@ -929,6 +951,7 @@
     $("incidentStatus").innerHTML = `
       <span class="pill">리뷰 조작 적발 ${state.incidents.review}/3</span>
       <span class="pill">뒷광고 적발 ${state.incidents.ad}/3</span>
+      <span class="pill">허위 광고 적발 ${state.incidents.fakeAd}/3</span>
       <span class="pill">확률 조작 의심 ${state.incidents.probability}/3</span>
     `;
   }
@@ -974,6 +997,11 @@
   function rollSideEffects(){
     let u=0,r=0;
 
+    if(state.selectedSkill==="fakeAd" && Math.random()<fakeAdRisk()){
+      u-=.15;r-=.10;
+      addIncident("fakeAd","허위 광고 적발");
+      log("광고와 다르다는 항의 폭주","유저 -15% · 객단가 -10%","bad");
+    }
     const recentSkills=[...state.skillHistory.slice(-2), state.selectedSkill].filter(Boolean);
     const reviewCount=recentSkills.filter(x=>x==="review").length;
     if(reviewCount>=2 && Math.random()<0.35+state.ops.risk*.003){
@@ -1014,6 +1042,8 @@
     if(state.gameOver) return;
     if(state.issues.some(i=>!state.issueChoices[i.id])) return;
 
+    const skill=skillDefs.find(s=>s.id===state.selectedSkill);
+    if(state.selectedSkill&&(!skill||state.skillUses[skill.id]>=(skill.uses??Infinity)))return;
     const launch=bannerPlan();
     state.caught=0;
     let userMod=0, revenueMod=0, extraCost=launch.cost*EOK;
@@ -1036,14 +1066,14 @@
       log(e.name,c.label+' · '+impact(c)+(next?' → 다음 턴 '+next.name:''),e.good?'good':'warn');
     }
 
-    // 스킬
-    if(state.selectedSkill){
-      const s=skillDefs.find(x=>x.id===state.selectedSkill);
-      extraCost += s.cost*EOK;
-      if(s.u)userMod += rand(s.u[0],s.u[1]);
-      if(s.r)revenueMod += rand(s.r[0],s.r[1]);
-      state.skillUses[s.id]++;
-      log("🧩 스킬 사용", `${s.name} 사용 · ${s.cost}억 지출`, "good");
+    if(skill){
+      const penalty=repeatPenalty(skill);
+      extraCost+=skill.cost*EOK;
+      userMod+=penalty.u+(skill.u?rand(...skill.u):0);
+      revenueMod+=penalty.r+(skill.r?rand(...skill.r):0);
+      state.skillUses[skill.id]++;
+      log("🧩 스킬 사용",skill.name+' · '+price(skill),"good");
+      if(penalty.text)log("반복 사용",penalty.text,"warn");
     }
 
     const ue=rollUserEvents(); userMod+=ue.u; revenueMod+=ue.r;
