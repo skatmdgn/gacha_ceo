@@ -110,6 +110,10 @@
 
 
   .plan[aria-pressed=true] strong:before{content:"✓ "}
+  #proposals .plan{display:flex;flex-direction:column;align-items:center;gap:4px}
+  #proposals .plan>span{display:flex;flex:1;flex-direction:column;gap:3px;width:100%}
+  #proposals .ruleNote{margin-top:auto;padding-top:5px;border-top:1px solid var(--line);color:var(--cyan)}
+  #proposals .ruleNote.expires{color:var(--warn)}
   #pickArchive{max-height:240px;overflow:auto}
   .wrap{max-width:1110px;padding:18px}
   h1{font-size:clamp(23px,3vw,34px)}
@@ -216,7 +220,7 @@
 
       <section class="panel pickup" style="margin-top:14px">
         <h2 class="sectionTitle">2. 캐릭터 출시</h2>
-        <div class="rules">기획안 하나를 고르면 이번 턴에 바로 픽업합니다.</div>
+        <div class="rules">한 명을 고르면 이번 턴에 출시합니다. 유저는 뽑기 횟수를 채우면 캐릭터를 받습니다.</div>
         <div id="proposals" class="plans"></div>
         <div id="hold" class="plans"></div>
         <div id="pickInfo" class="rules"></div>
@@ -326,18 +330,18 @@
     choice('판매 중지와 사용 재화 반환',8,0,-9),choice('오류 공개와 대상자 개별 정산',4,-4,-3,'claims'),lowRate);
   add('floor','가챠',4,'첫 50회에는 당첨자가 없다','내부 검증에서 초반 당첨을 막는 조건이 확인됐습니다. 확률표에는 평균만 적혀 있었습니다.',
     choice('조건 폐지와 재추첨권 지급',6,-1,-8),choice('배너 철회와 결제 취소',3,-3,-10,'audit'),lowRate);
-  add('pity','가챠',4,'천장까지 딱 한 번 남았는데','픽업 교체 시 누적 횟수가 초기화됐습니다. 이월 공지와 실제 동작이 다릅니다.',
-    choice('기록 복원과 픽업 연장',6,0,-4),choice('누락분을 선택권으로 교환',2,1,-13),lowRate);
+  add('pity','가챠',4,'한 번만 더 뽑으면 받을 수 있었는데','다음 캐릭터에도 뽑기 횟수를 인정한다고 공지했지만, 캐릭터가 바뀌자 기록이 사라졌습니다.',
+    choice('기록 복원과 판매 기간 연장',6,0,-4),choice('누락분을 선택권으로 교환',2,1,-13),lowRate);
   add('bundle','과금',3,'비싼 팩이 오히려 손해','소액 팩을 여러 번 사는 편이 효율적이라는 비교표가 퍼졌습니다.',
     choice('대형 팩 증량과 차액 지급',3,1,-8),choice('가격 인하 후 기존 구매자 환급',5,-1,-4),lowRate);
   add('paid','과금',3,'무료 보석은 사용할 수 없습니다','기념 배너가 유료 전용이라는 사실이 결제 직전에만 표시됩니다.',
     choice('무료 보석도 허용',1,3,-12),choice('배너 분리와 구매 취소 지원',4,-2,-3),lowRate);
-  add('rush','과금',6,'한 달에 한정 캐릭터만 네 명','연속 한정 픽업에 길드들이 결제 중단을 선언했습니다.',
+  add('rush','과금',6,'한 달에 한정 캐릭터만 네 명','연속 한정 캐릭터 출시에 길드들이 결제 중단을 선언했습니다.',
     choice('다음 한정 일정 연기',2,2,-12),choice('교환 포인트 통합',6,0,-4),lowRate);
   // 조작 방식 롤백 · https://genshin.gamedot.org/?board=talk&mid=board&page=21&post=5621&target=view
   add('spin','밸런스',5,'버그 수정인가, 판매 후 너프인가','한정 캐릭터의 회전 속도를 제한하자 기존 광역 공격이 불가능해졌습니다.',
     choice('수정 롤백과 보석 지급',5,1,-8),choice('변경 유지와 교환 접수',2,-4,-2,'refund'));
-  add('power','밸런스',6,'풀돌보다 강한 신캐 명함','어제까지 최강이던 캐릭터가 신규 픽업 기본 성능에 밀립니다.',
+  add('power','밸런스',6,'최대로 키운 캐릭터보다 강한 신입','어제까지 최강이던 캐릭터가 새 캐릭터의 기본 성능에 밀립니다.',
     choice('구캐릭터 상향 개발',6,0,-2,'delay'),choice('신캐 체험 기간 연장',2,-5,3,'boycott'));
   add('boss','밸런스',5,'필수 캐릭터 없으면 입장 거절','신규 레이드가 특정 한정 캐릭터 없이는 공략하기 어렵습니다.',
     choice('무료 지원 캐릭터 대여',3,1,-7),choice('보스 패턴 재설계',6,-1,-1));
@@ -406,7 +410,7 @@
   opportunity('vote','팬덤',5,'인기 투표에서 저등급 캐릭터 우승','기본 지급 힐러가 한정 캐릭터를 제치고 1위를 차지했습니다.',
     choice('무료 특별 스토리 제작',4,6,1),choice('우승 기념 스킨 발매',3,1,7));
   opportunity('feature','흥행',2,'스토어 추천 게임에 선정','이번 주 메인 화면에 노출됩니다. 어떤 장면을 내걸까요?',
-    choice('초보자 모험 영상',2,6,0),choice('한정 픽업 전투 영상',1,2,4));
+    choice('초보자 모험 영상',2,6,0),choice('한정 캐릭터 전투 영상',1,2,4));
   opportunity('anniv','기념일',12,'기념 방송 동시 시청자 신기록','시청자 목표를 모두 달성하고도 방송 시간이 남았습니다.',
     choice('다음 시즌 선공개',3,6,2),choice('한정 상품 예약 개시',2,1,6),recent('showcase'));
   opportunity('meme','커뮤니티',2,'실패 대사가 국민 짤이 됐다','강화 실패 화면을 편집한 영상이 게임 밖에서도 유행합니다.',
@@ -424,8 +428,8 @@
   follow('appeal','작업장 명단에 랭킹 1위가','정상 이용자의 장시간 플레이까지 제재에 걸렸습니다.',choice('전수 재심과 이용권 연장',6,1,-2),choice('이의 신청 우선 심사',2,-3,-2));
   follow('claims','정산 기준에서 빠진 선물 구매자','선물한 사람과 받은 사람 중 누구에게 반환할지 문의가 몰립니다.',choice('양측에 별도 보상',5,0,-5),choice('결제자 환급과 수령자 안내',2,-2,-3));
   follow('audit','이용자 대표가 외부 검증을 요청','사내 조사만으로는 신뢰하기 어렵다는 공개 서한이 도착했습니다.',choice('외부 검증 의뢰',7,1,-1),choice('익명화한 운영 기록 공개',3,-2,-2));
-  follow('refund','교환 창구에 환불 요청 쇄도','대체 캐릭터가 이미 있다는 구매자들이 결제 취소를 원합니다.',choice('희망자 환불',2,0,-9),choice('다음 픽업까지 교환 범위 확대',4,-2,-3));
-  follow('delay','개발 일정이 한 칸씩 밀린다','작업 인력이 부족해 신규 지역 공개일을 맞추기 어렵습니다.',choice('추가 개발팀 계약',8,0,-1),choice('복각 이벤트로 빈자리 채우기',1,-3,-5));
+  follow('refund','교환 창구에 환불 요청 쇄도','대체 캐릭터가 이미 있다는 구매자들이 결제 취소를 원합니다.',choice('희망자 환불',2,0,-9),choice('다음 출시까지 교환 범위 확대',4,-2,-3));
+  follow('delay','개발 일정이 한 칸씩 밀린다','작업 인력이 부족해 신규 지역 공개일을 맞추기 어렵습니다.',choice('추가 개발팀 계약',8,0,-1),choice('재출시 이벤트로 빈자리 채우기',1,-3,-5));
   follow('boycott','상위 길드 결제 인증 릴레이 중단','길드장들이 기존 캐릭터의 활용처를 요구합니다.',choice('구캐 전용 도전전 제작',6,0,-4),choice('무료 한계돌파 지원',2,1,-11));
   follow('protest','본사 앞에 시위 차량이 도착했다','이용자 대표가 운영 책임자와의 공개 질의응답을 요구합니다.',choice('책임자 생방송 간담회',5,0,-3),choice('서면 답변과 개선 일정 공개',2,-3,-2));
   follow('goods','예약 수량이 제작 한도를 넘었다','추가 주문을 받으려면 생산 라인을 더 확보해야 합니다.',choice('추가 생산 계약',5,3,6),choice('예약 순차 발송',1,1,3),true);
@@ -702,7 +706,7 @@
     if(b){
       const title=c.name;
       z.last={title,id:c.id,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
-      log('픽업 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
+      log('출시 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
       c.last=state.turn;
     }
     return {growth,effects};
@@ -741,7 +745,7 @@
     const fees=cost+(skill?.cost||0)+(response?.cost||0);
     $('spend').textContent='이번 턴 추가 비용 '+(fees?fees+'억':'0원');
     $('actionTip').textContent=event&&!response?'운영 사건에 먼저 대응하세요.':
-      [b&&z.roster[b.id].name+' 픽업',skill?.name,response?.label].filter(Boolean).join(' · ')||'추가 선택 없이 결산할 수 있습니다.';
+      [b&&z.roster[b.id].name+' 출시',skill?.name,response?.label].filter(Boolean).join(' · ')||'추가 선택 없이 결산할 수 있습니다.';
     drawChoices('strategy',[
       ['수익 우선','객단가 중심',state.ssr===.03,()=>state.ssr=.03],
       ['균형 유지','기본 확률',state.ssr===.07,()=>state.ssr=.07],
@@ -752,9 +756,12 @@
     drawChoices('tabs',panes.map((id,i)=>[['운영 스킬','경영 보고서','운영 로그'][i],'',state.tab===id,()=>state.tab=id]));
     drawChoices('proposals',z.offers.map((o,i)=>{
       const c=z.roster[o.id],top=Math.max(c.power,c.art,c.story);
-      const focus=top===c.power?'전투':top===c.art?'외형':'스토리';
-      return [c.name+' · '+o.cost+'억',editions[o.type]+(c.last?' 복각':'')+' · '+focus+' 특화<br>'+
-        (o.rule?'개별 330회':'공유 200회'),z.selected===i,()=>z.selected=i];
+      const [focus,audience]=top===c.power?['전투','중·핵과금 유저 선호']:
+        top===c.art?['외형','소과금 유저 선호']:['스토리','무과금 유저 선호'];
+      const rule=o.rule?'이번에만 인정':'다음에도 인정';
+      return [c.name+' · '+o.cost+'억',editions[o.type]+(c.last?' 재출시':'')+' · '+focus+' 특화'+
+        '<span>'+audience+'</span><span class="ruleNote'+(o.rule?' expires':'')+'">뽑기 횟수<br>'+rule+'</span>',
+        z.selected===i,()=>z.selected=i];
     }));
     drawChoices('hold',[['이번 턴 보류 · 0원','',!b,()=>z.selected=-1]]);
     $('pickCost').hidden=!cost&&!describe(delta);
@@ -773,13 +780,15 @@
     const z=state.studio,{b,delta,cost}=bannerPlan();
     if(state.gameOver)return;
     const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
-    $('pickInfo').textContent=b&&b.power>z.peak+8?'성능 격차 경고 · 밸런스 논란 위험 증가':'';
-    $('pickCost').textContent=(b?z.roster[b.id].name+' 픽업 '+cost+'억':'보류')+(describe(delta)?' · '+describe(delta):'');
-    $('pickStock').textContent='계층별 평균 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
+    const ruleText=b?.rule?'이번 턴이 끝나면 이번에 쌓은 뽑기 횟수가 사라집니다.':
+      '‘다음에도 인정’이 적힌 다른 캐릭터를 뽑을 때도 횟수가 이어집니다.';
+    $('pickInfo').textContent=b?ruleText+(b.power>z.peak+8?' 성능 격차로 밸런스 논란 위험 증가':''):'';
+    $('pickCost').textContent=(b?z.roster[b.id].name+' 출시 '+cost+'억':'보류')+(describe(delta)?' · '+describe(delta):'');
+    $('pickStock').textContent='계층별 평균 무료 뽑기권 / 다음에도 인정되는 뽑기 횟수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
     $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
-      <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 픽업 결산 후 계층별 결과가 표시됩니다.';
-    $('pickArchive').innerHTML=z.roster.filter(c=>c.last).map(c=>`<p>${info(c)}<br>최근 픽업 ${c.last}턴 · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
+      <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 출시 결산 후 계층별 결과가 표시됩니다.';
+    $('pickArchive').innerHTML=z.roster.filter(c=>c.last).map(c=>`<p>${info(c)}<br>최근 출시 ${c.last}턴 · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
   }
 
   function drawEvent(){
@@ -1114,7 +1123,7 @@
     const se=rollSideEffects(); userMod+=se.u; revenueMod+=se.r;
 
     const updated=projectOps(state.caught);
-    if(launch.cost)log('픽업 비용',launch.cost+'억 지출','warn');
+    if(launch.cost)log('출시 비용',launch.cost+'억 지출','warn');
     const pickup=runPickup(launch);
     userMod+=pickup.growth;
     const oldUsers=state.users;
@@ -1132,7 +1141,7 @@
 
     const parts=[];
 
-    if(launch.b)parts.push(state.studio.last.title+' 픽업 '+launch.cost+'억');
+    if(launch.b)parts.push(state.studio.last.title+' 출시 '+launch.cost+'억');
     for(const e of state.issues){
       const c=state.issueChoices[e.id];
       parts.push(c.label+' '+c.cost+'억');
