@@ -113,7 +113,7 @@
   #proposals .plan{display:flex;flex-direction:column;align-items:center;gap:4px}
   #proposals .plan>span{display:flex;flex:1;flex-direction:column;gap:3px;width:100%}
   #proposals .ruleNote{margin-top:auto;padding-top:5px;border-top:1px solid var(--line);color:var(--cyan)}
-  #proposals .ruleNote.expires{color:var(--warn)}
+  #proposals .ruleNote.high{color:var(--warn)}
   #pickArchive{max-height:240px;overflow:auto}
   .wrap{max-width:1110px;padding:18px}
   h1{font-size:clamp(23px,3vw,34px)}
@@ -220,7 +220,7 @@
 
       <section class="panel pickup" style="margin-top:14px">
         <h2 class="sectionTitle">2. 캐릭터 출시</h2>
-        <div class="rules">한 명을 고르면 이번 턴에 출시합니다. 유저는 뽑기 횟수를 채우면 캐릭터를 받습니다.</div>
+        <div class="rules">한 명을 고르고 ‘턴 결산하기’를 누르면 출시됩니다. 천장이 낮을수록 더 적은 횟수로 캐릭터를 확정 획득할 수 있습니다.</div>
         <div id="proposals" class="plans"></div>
         <div id="hold" class="plans"></div>
         <div id="pickInfo" class="rules"></div>
@@ -758,9 +758,9 @@
       const c=z.roster[o.id],top=Math.max(c.power,c.art,c.story);
       const [focus,audience]=top===c.power?['전투','중·핵과금 유저 선호']:
         top===c.art?['외형','소과금 유저 선호']:['스토리','무과금 유저 선호'];
-      const rule=o.rule?'이번에만 인정':'다음에도 인정';
+      const rule=o.rule?'높은 천장':'낮은 천장';
       return [c.name+' · '+o.cost+'억',editions[o.type]+(c.last?' 재출시':'')+' · '+focus+' 특화'+
-        '<span>'+audience+'</span><span class="ruleNote'+(o.rule?' expires':'')+'">뽑기 횟수<br>'+rule+'</span>',
+        '<span>'+audience+'</span><span class="ruleNote'+(o.rule?' high':'')+'">'+rule+'</span>',
         z.selected===i,()=>z.selected=i];
     }));
     drawChoices('hold',[['이번 턴 보류 · 0원','',!b,()=>z.selected=-1]]);
@@ -780,11 +780,9 @@
     const z=state.studio,{b,delta,cost}=bannerPlan();
     if(state.gameOver)return;
     const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
-    const ruleText=b?.rule?'이번 턴이 끝나면 이번에 쌓은 뽑기 횟수가 사라집니다.':
-      '‘다음에도 인정’이 적힌 다른 캐릭터를 뽑을 때도 횟수가 이어집니다.';
-    $('pickInfo').textContent=b?ruleText+(b.power>z.peak+8?' 성능 격차로 밸런스 논란 위험 증가':''):'';
+    $('pickInfo').textContent=b&&b.power>z.peak+8?'성능 격차로 밸런스 논란 위험 증가':'';
     $('pickCost').textContent=(b?z.roster[b.id].name+' 출시 '+cost+'억':'보류')+(describe(delta)?' · '+describe(delta):'');
-    $('pickStock').textContent='계층별 평균 무료 뽑기권 / 다음에도 인정되는 뽑기 횟수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
+    $('pickStock').textContent='계층별 평균 무료 뽑기권 / 낮은 천장에 누적된 뽑기 횟수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
     $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
       <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 출시 결산 후 계층별 결과가 표시됩니다.';
