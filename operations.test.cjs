@@ -40,8 +40,23 @@ function verifyVisibleEffects(){
     assert(nodes.meters.html.includes(label+'</strong> <b'));
     assert(nodes.meters.html.includes('>'+game.s.ops[key]+'</b>'));
   }
-  assert.doesNotMatch(visible(nodes.skills),/[+-]\d/);
+  const signed=n=>(n>0?'+':'')+n;
+  const forecast=game.projectOps();
+  for(const [key,[label]] of Object.entries(stats)){
+    const diff=forecast[key]-game.s.ops[key];
+    if(diff){
+      assert(nodes.opsPreview.textContent.includes(label+' '+signed(diff)));
+      assert(nodes.meters.html.includes('→ '+forecast[key]+' ('+signed(diff)+')'));
+    }
+  }
+  skillDefs.forEach((skill,i)=>{
+    const card=visible(nodes.skills.children[i]);
+    for(const [key,value] of Object.entries(skill.ops)){
+      assert(card.includes(stats[key][0]+' '+signed(value)),card);
+    }
+  });
 }
+assert(html.includes('큰 폭으로 SSR 확률 변경은 조작 의심을 살 수 있습니다.'));
 assert.doesNotMatch(html,/두 턴 연속 큰 폭|SSR 유저 효과|SSR 객단가 효과/);
 verifyVisibleEffects();
 for(const e of events){
@@ -57,7 +72,7 @@ for(let i=0;i<2;i++){
 }
 assert(nodes.skills.children[audit].disabled);
 init();
-choose('community');choose('gift');
+choose('community');verifyVisibleEffects();choose('gift');verifyVisibleEffects();
 assert.equal(game.s.selectedSkill,'gift');
 choose('gift');assert.equal(game.s.selectedSkill,null);
 choose('gift');
