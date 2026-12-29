@@ -19,7 +19,7 @@ let seed=5751;
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const game=vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, `
   return {get s(){return state},init,settleTurn,projectOps,settleAudience,events,stats,
-    skillDefs,repeatPenalty,pull,bannerPlan,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
+    prepareTurn,assessRelease,bringBack,runPickup,skillDefs,repeatPenalty,pull,bannerPlan,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
 })();`),{document,Math:math});
 const {init,settleTurn,events,stats,skillDefs,sum,settleAudience}=game;
 assert.equal(game.s.users,2000000);
@@ -76,7 +76,7 @@ nodes.strategy.children[0].onclick();
 assert.equal(game.s.ssr,.03);
 for(let i=0;i<3;i++){
   nodes.proposals.children[i].onclick();
-  assert.equal(game.bannerPlan().cost,[4,7,12][i]);
+  assert.equal(game.bannerPlan().cost,[4,4,7][i]);
   assert.equal(game.bannerPlan().b.rate,.03);
   assert.equal(nodes.proposals.children.filter(x=>x['aria-pressed']).length,1);
   verifyVisibleEffects();
@@ -123,7 +123,7 @@ assert(!nodes.history.hidden);
 nodes.tabs.children[0].onclick();
 init();
 assert(!nodes.history.hidden);
-nodes.proposals.children[1].onclick();
+nodes.proposals.children[2].onclick();
 const selected=game.bannerPlan().b;
 const predicted=game.projectOps();
 settleTurn();
@@ -133,6 +133,9 @@ assert.equal(game.s.receipt.profit,game.s.lastProfit);
 assert.equal(game.s.studio.last.id,selected.id);
 assert.equal(game.s.studio.last.turn,1);
 assert.equal(game.s.studio.last.paid[0],0);
+assert(nodes.receipt.html.includes(game.s.receipt.release.grade));
+assert(nodes.receipt.html.includes('보류 대비 순이익'));
+assert(nodes.pickResults.html.includes(game.s.receipt.release.grade));
 assert.equal(game.bannerPlan().cost,0);
 assert(!game.s.studio.offers.some(o=>o.id===selected.id));
 game.s.issues=[];
@@ -140,6 +143,8 @@ nodes.proposals.children[0].onclick();
 nodes.hold.children[0].onclick();
 settleTurn();
 assert.equal(game.s.receipt.extra,0);
+assert.equal(game.s.receipt.release,null);
+assert(!nodes.receipt.html.includes('보류 대비 순이익'));
 assert.equal(game.s.studio.last.turn,1);
 init();
 const v={points:0,copies:{},miss:0},banner={id:0,rule:0,rate:.07};
@@ -159,9 +164,28 @@ assert.equal(v.miss,0);
 game.pull(v,banner,1,()=>0);
 assert.equal(v.copies[1],3);
 game.s.turn=30;
+game.prepareTurn();game.render();
 nodes.proposals.children[2].onclick();
 settleTurn();
 assert.equal(game.s.studio.last.turn,30);
+assert(nodes.finalRelease.html.includes(game.s.receipt.release.grade));
+const before={counts:[1000],sales:[10e8]};
+for(const [gain,grade] of [[25,'대박'],[12,'흥행'],[3,'흑자'],[1,'본전'],[-2,'부진'],[-5,'쪽박']]){
+  const after={counts:[1000],sales:[(14+gain)*1e8]};
+  assert.equal(game.assessRelease({},4e8,after,before,0).grade,grade);
+}
+const nearCap={counts:[4999990,0,0,0],joins:0};
+assert.equal(game.bringBack(nearCap,1000),10);
+assert.equal(nearCap.counts[0],5000000);
+init();
+game.s.turn=5;game.s.studio.peak=95;game.s.studio.inactive=100000;game.s.studio.streak=2;
+game.prepareTurn();game.render();
+nodes.proposals.children[2].onclick();
+assert.equal(game.bannerPlan().delta.fatigue,-8);
+settleTurn();
+assert.equal(game.s.receipt.release.returned,30000);
+assert.equal(game.s.studio.streak,0);
+assert(nodes.receipt.html.includes('복귀'));
 init();
 game.headless();
 
@@ -255,18 +279,19 @@ for(let n=0;n<2000;n++){
 console.log('OK',events.length,'events,',turns,'turns');
 
 
-let tested=0;
+let tested=0;const grades={};
 for(let n=0;n<30;n++){
   init();
   while(!game.s.gameOver){
     const s=game.s,z=s.studio;
     assert.equal(z.selected,-1);
     assert.equal(new Set(z.offers.map(o=>o.id)).size,3);
+    assert.equal(z.offers.filter(o=>o.type===2).length,s.turn%5===0?1:0);
     for(const o of z.offers){
       const c=z.roster[o.id];
       if(c.last){
-        assert(s.turn-c.last>=4);
-        assert.equal(o.cost,2);
+        assert(s.turn-c.last>=[4,8,10][o.type]);
+        assert.equal(o.cost,[2,5,8][o.type]);
         assert.equal(o.type,c.edition);
       }
     }
@@ -275,6 +300,9 @@ for(let n=0;n<30;n++){
     for(const e of s.issues)s.issueChoices[e.id]=e.options[0];
     const cost=game.bannerPlan().cost+s.issues.reduce((t,e)=>t+e.options[0].cost,0);
     settleTurn();tested++;
+    const result=s.receipt.release;
+    assert.equal(result.net,result.sales-result.users*3000-result.cost);
+    grades[result.grade]=(grades[result.grade]||0)+1;
     if(!s.gameOver)assert(z.offers.every(o=>!ids.includes(o.id)));
     assert.equal(s.lastProfit,sum(s.audience.sales)-s.users*3000-(27+cost)*1e8);
     assert.equal(s.users,sum(s.audience.counts));
@@ -282,4 +310,30 @@ for(let n=0;n<30;n++){
     assert(s.studio.samples.flat().every(v=>v.tickets>=0&&v.points<200&&v.miss===0));
   }
 }
-console.log('OK pickup turns',tested);
+console.log('OK pickup turns',tested,grades);
+// 같은 캐릭터와 난수에서 특화 하나만 교체해 효과를 비교한다.
+const saved=seed;
+function trial(focus){
+  seed=saved;init();
+  game.s.studio.selected=0;
+  game.s.studio.offers[0].focus=focus;
+  const plan=game.bannerPlan(),res=game.runPickup(plan);
+  return {buzz:plan.delta.buzz,growth:res.growth,paid:game.s.studio.last.paid};
+}
+const combat=trial('전투'),art=trial('외형'),story=trial('스토리');
+assert(art.buzz>combat.buzz);
+assert(story.growth>art.growth);
+assert(combat.paid[3]>story.paid[3]);
+for(const target of [0,1,2]){
+  init();
+  for(let turn=1;turn<=30;turn++){
+    const z=game.s.studio;
+    if(turn>1){game.s.turn=turn;game.prepareTurn()}
+    assert.equal(new Set(z.offers.map(o=>o.id)).size,3);
+    assert.equal(z.offers.some(o=>o.type===2),turn%5===0);
+    const chosen=z.offers.find(o=>o.type===target)||z.offers[0];
+    const c=z.roster[chosen.id];
+    if(c.last)assert(turn-c.last>=[4,8,10][chosen.type]);
+    c.last=turn;
+  }
+}
