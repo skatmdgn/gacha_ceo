@@ -11,7 +11,7 @@ class Element {
   setAttribute(k,v){this[k]=v}
   addEventListener(k,v){this[k]=v}
 }
-const nodes=Object.fromEntries([...html.matchAll(/id="([a-zA-Z]+)"/g)].map(m=>[m[1],new Element()]));
+const nodes=Object.fromEntries([...html.matchAll(/id="([a-zA-Z-]+)"/g)].map(m=>[m[1],new Element()]));
 const document={getElementById:id=>nodes[id],createElement:()=>new Element()};
 const source=html.split('<script>')[1].split('</script>')[0];
 const math=Object.create(Math);
@@ -19,7 +19,7 @@ let seed=5751;
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const game=vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, `
   return {get s(){return state},init,settleTurn,projectOps,settleAudience,events,stats,
-    policies,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
+    policies,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
 })();`),{document,Math:math});
 const {init,settleTurn,events,stats,policies,sum,settleAudience}=game;
 assert.equal(game.s.users,2000000);
@@ -43,6 +43,55 @@ nodes.nextTurn.onclick();
 assert.equal(game.s.issues[0].id,'reopen');
 nodes.restartBtn.onclick();
 assert(!game.s.pending);
+const change=(id,value)=>{nodes['pick-'+id].value=String(value);nodes['pick-'+id].onchange()};
+change('dev',2);change('focus',1);change('tease',1);
+change('a',0);change('b',1);change('rule',1);change('edition',2);
+assert.equal(game.bannerPlan().cost,34);
+assert.equal(game.projectOps().load,game.s.ops.load-3+7+8+(game.market().delta.load||0));
+settleTurn();
+assert.equal(game.s.studio.roster[2].art,94);
+assert(game.s.studio.roster[2].ready);
+assert.equal(game.s.studio.last.paid[0],0);
+assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-61e8);
+assert(nodes['pick-a'].disabled);
+assert.equal(nodes['pick-rule'].value,1);
+assert.equal(game.bannerPlan().cost,0);
+for(const e of game.s.issues)game.s.issueChoices[e.id]=e.options[0];
+settleTurn();
+assert.equal(game.s.studio.live,null);
+assert(!game.availableId(0));
+assert(game.s.studio.samples.flat().every(v=>!v.miss[0]&&!v.miss[1]));
+game.s.turn=6;
+assert(game.availableId(0));
+game.s.studio.pick.a=0;
+assert.equal(game.bannerPlan().cost,2);
+init();
+assert.equal(game.s.studio.last,null);
+assert.equal(game.s.studio.roster[2].ready,false);
+const v={points:0,copies:{},miss:[0,0]},banner={ids:[0,1],rule:0,rate:.07};
+const miss=()=>1;
+game.pull(v,banner,0,199,miss);
+assert.equal(v.points,199);
+game.pull(v,banner,1,1,miss);
+assert.equal(v.copies[1],1);
+assert.equal(v.points,0);
+banner.rule=1;
+game.pull(v,banner,0,329,miss);
+game.pull(v,banner,1,1,miss);
+assert.equal(v.copies[0],undefined);
+game.pull(v,banner,0,1,miss);
+assert.equal(v.copies[0],1);
+assert.equal(v.miss[0],0);
+game.pull(v,banner,1,1,()=>0);
+assert.equal(v.miss[1],0);
+assert.equal(v.copies[1],2);
+game.s.turn=30;
+game.s.studio.pick.dev=3;
+assert.equal(game.bannerPlan().dev,null);
+game.s.studio.pick.a=1;
+settleTurn();
+assert.equal(game.s.studio.live,null);
+init();
 game.headless();
 
 const neutral={u:0,r:0};
@@ -109,3 +158,29 @@ for(let n=0;n<2000;n++){
   }
 }
 console.log('OK',events.length,'events,',turns,'turns');
+
+
+let tested=0;
+for(let n=0;n<30;n++){
+  init();
+  while(!game.s.gameOver){
+    const s=game.s,z=s.studio,p=z.pick;
+    const ready=z.roster.filter(c=>game.availableId(c.id));
+    if(!z.live){
+      p.a=ready[0]?.id??-1;p.b=ready[1]?.id??-1;
+      p.rule=n%2;p.edition=n%3;
+    }
+    if(!z.project){
+      p.dev=z.roster.find(c=>!c.ready)?.id??-1;
+      p.focus=(n+s.turn)%3;p.tease=n%2;
+    }
+    for(const e of s.issues)s.issueChoices[e.id]=e.options[0];
+    const cost=game.bannerPlan().cost+s.issues.reduce((t,e)=>t+e.options[0].cost,0);
+    settleTurn();tested++;
+    assert.equal(s.lastProfit,sum(s.audience.sales)-s.users*3000-(27+cost)*1e8);
+    assert.equal(s.users,sum(s.audience.counts));
+    assert.equal(s.audience.sales[0],0);
+    assert(s.studio.samples.flat().every(v=>v.tickets>=0&&v.points<200&&v.miss.every(x=>x<330)));
+  }
+}
+console.log('OK pickup turns',tested);
