@@ -52,8 +52,10 @@
   .danger{background:#4b1f2b;color:#ffdbe3}
   .skillGrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}
   .skill{background:#10182a;border:1px solid var(--line);padding:12px;border-radius:13px;text-align:left}
-  .skill strong{display:block;margin-bottom:4px}
+  .skill strong{color:var(--text);display:block;margin-bottom:4px}
   .skill span{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+  .skill.selected strong{color:var(--cyan)}
+  .skill:disabled{opacity:.75}
   .skill.selected{outline:2px solid var(--accent);background:#1b1740}
   .actionBar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}
   .actionBar .tip{color:var(--muted);font-size:13px}
@@ -95,7 +97,7 @@
   .meter{background:#10182a;padding:10px;border-radius:10px;font-size:13px}
   .meter small{margin-top:5px;word-break:keep-all}
   .meter .progress{height:5px}
-  #policy{font:inherit;width:100%;background:var(--panel2);color:var(--text);padding:10px;border-radius:10px;border:1px solid var(--line)}
+
   .studio .log{height:270px}
   @media(max-width:900px){.studio{display:contents}.dashboard{grid-row:1}.ledger{grid-row:3}}
   .pickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -175,9 +177,7 @@
         <h2 class="sectionTitle">3. 운영 스킬 <span class="muted" style="font-size:13px">(턴당 최대 1개)</span></h2>
         <div class="skillGrid" id="skills"></div>
         <div class="statusLine" id="incidentStatus"></div>
-        <h2 class="sectionTitle" style="margin-top:16px"><label for="policy">4. 이번 턴 운영 방침</label></h2>
-        <select id="policy"></select>
-        <div class="rules" id="policyNote"></div>
+        <div class="rules" id="opsPreview"></div>
         <div class="actionBar">
           <div class="tip" id="actionTip">스킬은 선택하지 않아도 됩니다.</div>
           <button class="primary next" id="nextTurn">턴 결산하기</button>
@@ -196,7 +196,7 @@
         <div id="meters"></div>
         <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
         계층별 기본 결제액은 0원, 1만 원, 6만 원, 56만 원입니다. 매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
-        SSR 0.030% 이하는 과금 피로와 불신을 키우고 0.080% 이상은 신뢰 회복에 도움이 됩니다. 급격한 변경은 규제 위험을 높입니다. 개발팀 피로 60 이상이면 기술 부채가 쌓입니다. 운영 방침은 매 턴 초기화됩니다.</details>
+        SSR 0.030% 이하는 과금 피로와 불신을 키우고 0.080% 이상은 신뢰 회복에 도움이 됩니다. 급격한 변경은 규제 위험을 높입니다. 개발팀 피로 60 이상이면 기술 부채가 쌓입니다. 운영 스킬은 매 턴 하나만 선택할 수 있습니다.</details>
       </section>
       <section class="panel ledger">
       <h2 class="sectionTitle">📣 운영 로그</h2>
@@ -421,16 +421,6 @@
     risk:['규제 위험',5,'적발 확률·조사 사건 증가']
   };
   const keys=Object.keys(stats);
-  const policies=[
-    ['기본 운영',0,{}],['공개 질의응답',3,{trust:7,load:2}],
-    ['무료 재화 지원',4,{fatigue:-12,trust:2}],['개발팀 휴식',2,{load:-15,buzz:-3}],
-    ['서버 정비',5,{debt:-15,load:3}],['외부 감사',5,{risk:-14,trust:2}],
-    ['팬 행사',4,{buzz:12,load:4}]
-  ];
-  const campaigns={
-    community:{buzz:8,trust:2},review:{buzz:5,risk:15,trust:-3},
-    viral:{buzz:12,risk:7},showcase:{buzz:16,load:16}
-  };
   const themes={
     fatigue:['과금','가챠','밸런스'],load:['개발','외주','현지화'],
     debt:['서버','기술','경제'],risk:['가챠','홍보','등급']
@@ -470,9 +460,8 @@
     else if(rate>=.08)add({trust:2,fatigue:-4});
     if(Math.abs(rate-state.prevSSR)>=.03-1e-9)add({risk:6,trust:-2});
     if(state.users>3500000)add({debt:3});
-    if(state.selectedSkill)add(campaigns[state.selectedSkill]);
+    if(state.selectedSkill)add(skillDefs.find(s=>s.id===state.selectedSkill).ops);
     if(e)add(eventDelta(e,state.issueChoices[e.id]));
-    add(policies[state.policy][2]);
     if(caught)add({trust:-7*caught,risk:10*caught});
     return Object.fromEntries(keys.map(k=>[k,limit(s[k]+delta[k])]));
   }
@@ -523,10 +512,8 @@
         <div class="progress"><div class="${color}" style="background:currentColor;width:${v}%"></div></div>
         <small>${hint}</small></div>`;
     }).join('');
-    $("policy").value=state.policy;
-    const plan=describe(policies[state.policy][2])||'추가 비용 없음';
     const changes=describe(Object.fromEntries(keys.map(k=>[k,forecast[k]-state.ops[k]])));
-    $("policyNote").textContent=plan+(changes?' / 이번 턴 전체 예상 변화 · '+changes:'');
+    $("opsPreview").textContent=changes?"이번 턴 전체 예상 변화 · "+changes:"";
   }
 
   // 실제 운영 사례에서 규칙을 조합했다. 기간·가격·계층별 반응은 게임용 가정이다.
@@ -663,7 +650,7 @@
       if(!i&&b)growth=(Math.max(...scores)-.5)*.05;
       let money=0,tickets=0,copies=0;
       for(const [j,v] of group.entries()){
-        v.tickets=Math.min(300,v.tickets+12+(festival&&opening?20:0)+(state.policy===2?10:0));
+        v.tickets=Math.min(300,v.tickets+12+(festival&&opening?20:0)+(state.selectedSkill==="gift"?10:0));
         if(!b)continue;
         let budget=Math.round([0,12,62,240][i]*v.budget*(saving?.6:1));
         const slots=cards.map((_,k)=>k);
@@ -776,10 +763,15 @@
   }
 
   const skillDefs = [
-    {id:"community", name:"커뮤니티 홍보", cost:5, uses:3, u:[0.03,0.06], r:[0.00,0.03], text:"저위험 성장 투자"},
-    {id:"review", name:"리뷰 조작", cost:2, uses:4, u:[0.00,0.02], r:[0.08,0.12], text:"단기 매출 강화 · 적발 위험"},
-    {id:"viral", name:"인플루언서 바이럴", cost:8, uses:2, u:[0.05,0.08], r:[0.04,0.07], text:"공격적 성장 · 뒷광고 위험"},
-    {id:"showcase", name:"쇼케이스 열기", cost:15, uses:2, u:[0.07,0.12], r:[0.06,0.10], text:"비싸지만 강한 성장 투자"}
+    {id:"community", name:"커뮤니티 홍보", cost:5, ops:{buzz:8,trust:2}, uses:3, u:[0.03,0.06], r:[0.00,0.03], text:"저위험 성장 투자"},
+    {id:"review", name:"리뷰 조작", cost:2, ops:{buzz:5,risk:15,trust:-3}, uses:4, u:[0.00,0.02], r:[0.08,0.12], text:"단기 매출 강화 · 적발 위험"},
+    {id:"viral", name:"인플루언서 바이럴", cost:8, ops:{buzz:12,risk:7}, uses:2, u:[0.05,0.08], r:[0.04,0.07], text:"공격적 성장 · 뒷광고 위험"},
+    {id:"showcase", name:"쇼케이스 & 팬 행사", cost:15, ops:{buzz:28,load:20}, uses:2, u:[0.07,0.12], r:[0.06,0.10], text:"팬 행사 포함"},
+    {id:"qa", name:"공개 질의응답", cost:3, ops:{trust:7,load:2}},
+    {id:"gift", name:"무료 재화 지원", cost:4, ops:{fatigue:-12,trust:2}, text:"무료 뽑기권 10장 지급"},
+    {id:"rest", name:"개발팀 휴식", cost:2, ops:{load:-15,buzz:-3}},
+    {id:"maintenance", name:"서버 정비", cost:5, ops:{debt:-15,load:3}},
+    {id:"audit", name:"외부 감사", cost:5, ops:{risk:-14,trust:2}}
   ];
 
   let state;
@@ -792,7 +784,7 @@
 
   function init(){
     state = {
-      turn:1, studio:newStudio(), users:sum(tiers.map(t=>t.initial)),plan:calendar(),policy:0,
+      turn:1, studio:newStudio(), users:sum(tiers.map(t=>t.initial)),plan:calendar(),
       ops:Object.fromEntries(keys.map(k=>[k,stats[k][1]])),
       audience:{counts:tiers.map(t=>t.initial),sales:tiers.map(t=>t.initial*t.price)}, cash:80*EOK, cumulative:0, warnings:0,
       ssr:0.07, prevSSR:0.07, ssrHistory:[0.07],
@@ -831,7 +823,6 @@
     state.issueChoices = {};
     state.selectedSkill = null;
 
-    state.policy=0;
     prepareTurn();
     if(state.turn%5===1)log('시장 전환',market().name+' · '+describe(market().delta),'warn');
     state.issues=drawEvent();
@@ -917,13 +908,15 @@
     box.innerHTML="";
     skillDefs.forEach(s=>{
       const used=state.skillUses[s.id];
-      const left=s.uses-used;
+      const left=(s.uses??Infinity)-used;
       const btn=document.createElement("button");
       btn.className="skill"+(state.selectedSkill===s.id?" selected":"");
       btn.disabled=left<=0;
-      btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>
-        <span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>
-        <span>${s.text} · ${describe(campaigns[s.id])} · 남은 횟수 ${left}/${s.uses}</span>`;
+      btn.setAttribute("aria-pressed",state.selectedSkill===s.id);
+      const growth=s.u?`<span>유저 ${pct(s.u[0])} ~ ${pct(s.u[1])} · 매출 ${pct(s.r[0])} ~ ${pct(s.r[1])}</span>`:"";
+      const remaining=s.uses?`남은 횟수 ${left}/${s.uses}`:"횟수 제한 없음";
+      btn.innerHTML=`<strong>${s.name} · ${s.cost}억</strong>${growth}
+        <span>${describe(s.ops)}</span><span>${s.text?s.text+" · ":""}${remaining}</span>`;
       btn.onclick=()=>{
         state.selectedSkill = state.selectedSkill===s.id ? null : s.id;
         render();
@@ -1023,7 +1016,7 @@
 
     const launch=bannerPlan();
     state.caught=0;
-    let userMod=0, revenueMod=0, extraCost=(policies[state.policy][1]+launch.cost)*EOK;
+    let userMod=0, revenueMod=0, extraCost=launch.cost*EOK;
 
     const baseSSR=interpolateSSR(state.ssr);
     userMod += baseSSR.u;
@@ -1047,8 +1040,8 @@
     if(state.selectedSkill){
       const s=skillDefs.find(x=>x.id===state.selectedSkill);
       extraCost += s.cost*EOK;
-      userMod += rand(s.u[0],s.u[1]);
-      revenueMod += rand(s.r[0],s.r[1]);
+      if(s.u)userMod += rand(s.u[0],s.u[1]);
+      if(s.r)revenueMod += rand(s.r[0],s.r[1]);
       state.skillUses[s.id]++;
       log("🧩 스킬 사용", `${s.name} 사용 · ${s.cost}억 지출`, "good");
     }
@@ -1066,7 +1059,7 @@
     const revenue=sum(state.audience.sales);
 
     const change=describe(Object.fromEntries(keys.map(k=>[k,updated[k]-state.ops[k]])));
-    log(policies[state.policy][0]+' · '+policies[state.policy][1]+'억',change||'운영 상태 유지','warn');
+    log("운영 상태",change||'운영 상태 유지','warn');
     state.ops=updated;
     const variableCost = state.users * 3000;
     const fixedCost = 27*EOK;
@@ -1134,8 +1127,6 @@
     $("log").prepend(div);
   }
 
-  $("policy").innerHTML=policies.map(([label,cost],i)=>`<option value="${i}">${label} · ${cost}억</option>`).join('');
-  $("policy").onchange=()=>{state.policy=Number($("policy").value);renderStudio()};
   $("ssrSlider").addEventListener("input",e=>{
     state.ssr=parseFloat(e.target.value);
     render();
@@ -1149,5 +1140,3 @@
 </script>
 </body>
 </html>
-
-
