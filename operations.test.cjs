@@ -28,6 +28,26 @@ assert.equal(game.s.issues.length,0);
 assert.equal(nodes.nextTurn.disabled,false);
 assert.equal(nodes.policy,undefined);
 assert.equal(nodes.skills.children.length,10);
+// 퍼센트는 SSR 선택 영역의 세 가지 값에서만 허용한다.
+function verifyVisibleEffects(){
+  const visible=el=>[el.textContent,el.html?.replace(/<[^>]*>/g,''),...el.children.map(visible)].join(' ');
+  const allowed=['ssrValue','forecastUsers','forecastRevenue'];
+  for(const [id,el] of Object.entries(nodes)){
+    if(allowed.includes(id))assert.match(el.textContent,/%$/);
+    else assert.doesNotMatch(visible(el),/%/,id);
+  }
+  for(const [key,[label]] of Object.entries(stats)){
+    assert(nodes.meters.html.includes(label+'</strong> <b'));
+    assert(nodes.meters.html.includes('>'+game.s.ops[key]+'</b>'));
+  }
+  assert.doesNotMatch(visible(nodes.skills),/[+-]\d/);
+}
+assert.doesNotMatch(html,/두 턴 연속 큰 폭|SSR 유저 효과|SSR 객단가 효과/);
+verifyVisibleEffects();
+for(const e of events){
+  game.s.issues=[e];game.render();verifyVisibleEffects();
+}
+game.s.issues=[];game.render();
 const choose=id=>nodes.skills.children[skillDefs.findIndex(s=>s.id===id)].onclick();
 assert.deepEqual(Array.from(skillDefs,x=>x.cost),[0,0,0,0,2,3,5,5,8,15]);
 assert(html.indexOf('id="season"')<html.indexOf('1. 이번 턴 SSR 확률'));
@@ -61,9 +81,11 @@ assert(!game.s.pending);
 const change=(id,value)=>{nodes['pick-'+id].value=String(value);nodes['pick-'+id].onchange()};
 change('dev',2);change('focus',1);change('tease',1);
 change('a',0);change('b',1);change('rule',1);change('edition',2);
+verifyVisibleEffects();
 assert.equal(game.bannerPlan().cost,34);
 assert.equal(game.projectOps().load,game.s.ops.load-3+7+8+(game.market().delta.load||0));
 settleTurn();
+verifyVisibleEffects();
 assert.equal(game.s.studio.roster[2].art,94);
 assert(game.s.studio.roster[2].ready);
 assert.equal(game.s.studio.last.paid[0],0);
