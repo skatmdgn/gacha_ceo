@@ -19,7 +19,7 @@ let seed=5751;
 math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
 const game=vm.runInNewContext(source.replace(/\}\)\(\);\s*$/, `
   return {get s(){return state},init,settleTurn,projectOps,settleAudience,events,stats,
-    skillDefs,repeatPenalty,pull,bannerPlan,availableId,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
+    skillDefs,repeatPenalty,pull,bannerPlan,market,weight,drawEvent,sum,render,headless(){render=log=()=>{}}};
 })();`),{document,Math:math});
 const {init,settleTurn,events,stats,skillDefs,sum,settleAudience}=game;
 assert.equal(game.s.users,2000000);
@@ -69,23 +69,25 @@ assert(html.indexOf('id="season"')<html.indexOf('1. 이번 턴 SSR 확률'));
 // 카드와 탭으로 모든 설정을 선택한다.
 assert.equal(nodes.strategy.children.length,3);
 assert.equal(nodes.proposals.children.length,3);
-assert.equal(nodes.quickLaunch.children.length,2);
-assert(nodes.eventPanel.hidden && !nodes.skillPane.hidden && nodes.report.hidden);
+assert(nodes.eventPanel.hidden && nodes.skillPane.hidden && nodes.report.hidden && !nodes.history.hidden);
+assert.doesNotMatch(html,/캐릭터 제작실|devPager|launchPager|quickLaunch/);
+const offers=JSON.stringify(game.s.studio.offers);
 nodes.strategy.children[0].onclick();
 assert.equal(game.s.ssr,.03);
+for(let i=0;i<3;i++){
+  nodes.proposals.children[i].onclick();
+  assert.equal(game.bannerPlan().cost,[4,7,12][i]);
+  assert.equal(game.bannerPlan().b.rate,.03);
+  assert.equal(nodes.proposals.children.filter(x=>x['aria-pressed']).length,1);
+  verifyVisibleEffects();
+}
+nodes.tabs.children[0].onclick();
 nodes.strategy.children[1].onclick();
-nodes.proposals.children[0].onclick();
-assert.equal(game.bannerPlan().cost,14);
-nodes.quickLaunch.children[0].onclick();
-nodes.quickEdition.children[1].onclick();
-assert.equal(game.bannerPlan().cost,21);
-assert.equal(game.s.studio.pick.edition,1);
-assert.match(nodes.spend.textContent,/21억/);
-nodes.cancelLaunch.onclick();
-assert.equal(game.bannerPlan().cost,14);
-nodes.cancelDev.onclick();
+assert.equal(offers,JSON.stringify(game.s.studio.offers));
+assert.equal(game.bannerPlan().b.rate,.07);
+nodes.hold.children[0].onclick();
 assert.equal(game.bannerPlan().cost,0);
-assert.equal(game.s.ssr,.07);
+assert.equal(game.bannerPlan().b,null);
 const audit=skillDefs.findIndex(x=>x.id==='audit');
 for(let i=0;i<2;i++){
   game.s.issues=[];choose('audit');settleTurn();
@@ -119,81 +121,47 @@ assert(!nodes.report.hidden && nodes.skillPane.hidden);
 nodes.tabs.children[2].onclick();
 assert(!nodes.history.hidden);
 nodes.tabs.children[0].onclick();
-const names=new Set();
-for(let i=0;i<5;i++){
-  for(const btn of nodes.proposals.children)names.add(btn.html.split(' · ')[0]);
-  nodes.devPager.children[2].onclick();
-}
-assert.equal(names.size,14);
-for(let i=0;i<5;i++){
-  const btn=nodes.proposals.children.find(b=>b.html.includes('설아'));
-  if(btn){btn.onclick();break}
-  nodes.devPager.children[2].onclick();
-}
-nodes.focus.children[1].onclick();
-nodes.promo.children[1].onclick();
-nodes.quickLaunch.children[0].onclick();
-nodes.quickLaunch.children[1].onclick();
-nodes.quickLaunch.children[0].onclick();
-assert.equal(game.s.studio.pick.a,1);
-assert.equal(game.s.studio.pick.b,-1);
-nodes.cancelLaunch.onclick();
-nodes.quickLaunch.children[0].onclick();
-nodes.quickLaunch.children[1].onclick();
-nodes.guarantee.children[1].onclick();
-nodes.quickEdition.children[2].onclick();
-verifyVisibleEffects();
-assert.equal(game.bannerPlan().cost,34);
-assert.equal(game.projectOps().load,game.s.ops.load-3+7+8+(game.market().delta.load||0));
-settleTurn();
-verifyVisibleEffects();
-assert.equal(game.s.studio.roster[2].art,94);
-assert.match(nodes.finished.textContent,/설아/);
-assert.match(nodes.receipt.html,/설아 개발 10억/);
-assert.equal(game.s.receipt.extra,34e8);
-assert.equal(game.s.receipt.profit,game.s.lastProfit);
-assert(nodes.quickLaunch.hidden);
-assert(game.s.studio.roster[2].ready);
-assert.equal(game.s.studio.last.paid[0],0);
-assert.equal(game.s.lastProfit,sum(game.s.audience.sales)-game.s.users*3000-61e8);
-assert(nodes.guarantee.hidden);
-assert.equal(game.s.studio.live.rule,1);
-assert.equal(game.bannerPlan().cost,0);
-for(const e of game.s.issues)game.s.issueChoices[e.id]=e.options[0];
-settleTurn();
-assert.equal(game.s.studio.live,null);
-assert(!game.availableId(0));
-assert(game.s.studio.samples.flat().every(v=>!v.miss[0]&&!v.miss[1]));
-game.s.turn=6;
-assert(game.availableId(0));
-game.s.studio.pick.a=0;
-assert.equal(game.bannerPlan().cost,2);
 init();
-assert.equal(game.s.studio.last,null);
-assert.equal(game.s.studio.roster[2].ready,false);
-const v={points:0,copies:{},miss:[0,0]},banner={ids:[0,1],rule:0,rate:.07};
+assert(!nodes.history.hidden);
+nodes.proposals.children[1].onclick();
+const selected=game.bannerPlan().b;
+const predicted=game.projectOps();
+settleTurn();
+assert.deepEqual(game.s.ops,predicted);
+assert.equal(game.s.receipt.extra,7e8);
+assert.equal(game.s.receipt.profit,game.s.lastProfit);
+assert.equal(game.s.studio.last.id,selected.id);
+assert.equal(game.s.studio.last.turn,1);
+assert.equal(game.s.studio.last.paid[0],0);
+assert.equal(game.bannerPlan().cost,0);
+assert(!game.s.studio.offers.some(o=>o.id===selected.id));
+game.s.issues=[];
+nodes.proposals.children[0].onclick();
+nodes.hold.children[0].onclick();
+settleTurn();
+assert.equal(game.s.receipt.extra,0);
+assert.equal(game.s.studio.last.turn,1);
+init();
+const v={points:0,copies:{},miss:0},banner={id:0,rule:0,rate:.07};
 const miss=()=>1;
-game.pull(v,banner,0,199,miss);
+game.pull(v,banner,199,miss);
 assert.equal(v.points,199);
-game.pull(v,banner,1,1,miss);
+banner.id=1;
+game.pull(v,banner,1,miss);
 assert.equal(v.copies[1],1);
 assert.equal(v.points,0);
 banner.rule=1;
-game.pull(v,banner,0,329,miss);
-game.pull(v,banner,1,1,miss);
-assert.equal(v.copies[0],undefined);
-game.pull(v,banner,0,1,miss);
-assert.equal(v.copies[0],1);
-assert.equal(v.miss[0],0);
-game.pull(v,banner,1,1,()=>0);
-assert.equal(v.miss[1],0);
+game.pull(v,banner,329,miss);
+assert.equal(v.copies[1],1);
+game.pull(v,banner,1,miss);
 assert.equal(v.copies[1],2);
+assert.equal(v.miss,0);
+game.pull(v,banner,1,()=>0);
+assert.equal(v.copies[1],3);
 game.s.turn=30;
-game.s.studio.pick.dev=3;
-assert.equal(game.bannerPlan().dev,null);
-game.s.studio.pick.a=1;
+nodes.proposals.children[2].onclick();
 settleTurn();
-assert.equal(game.s.studio.live,null);
+assert.equal(game.s.studio.last.turn,30);
 init();
 game.headless();
 
@@ -291,23 +259,27 @@ let tested=0;
 for(let n=0;n<30;n++){
   init();
   while(!game.s.gameOver){
-    const s=game.s,z=s.studio,p=z.pick;
-    const ready=z.roster.filter(c=>game.availableId(c.id));
-    if(!z.live){
-      p.a=ready[0]?.id??-1;p.b=ready[1]?.id??-1;
-      p.rule=n%2;p.edition=n%3;
+    const s=game.s,z=s.studio;
+    assert.equal(z.selected,-1);
+    assert.equal(new Set(z.offers.map(o=>o.id)).size,3);
+    for(const o of z.offers){
+      const c=z.roster[o.id];
+      if(c.last){
+        assert(s.turn-c.last>=4);
+        assert.equal(o.cost,2);
+        assert.equal(o.type,c.edition);
+      }
     }
-    if(!z.project){
-      p.dev=z.roster.find(c=>!c.ready)?.id??-1;
-      p.focus=(n+s.turn)%3;p.tease=n%2;
-    }
+    z.selected=(s.turn+n)%3;
+    const ids=z.offers.map(o=>o.id);
     for(const e of s.issues)s.issueChoices[e.id]=e.options[0];
     const cost=game.bannerPlan().cost+s.issues.reduce((t,e)=>t+e.options[0].cost,0);
     settleTurn();tested++;
+    if(!s.gameOver)assert(z.offers.every(o=>!ids.includes(o.id)));
     assert.equal(s.lastProfit,sum(s.audience.sales)-s.users*3000-(27+cost)*1e8);
     assert.equal(s.users,sum(s.audience.counts));
     assert.equal(s.audience.sales[0],0);
-    assert(s.studio.samples.flat().every(v=>v.tickets>=0&&v.points<200&&v.miss.every(x=>x<330)));
+    assert(s.studio.samples.flat().every(v=>v.tickets>=0&&v.points<200&&v.miss===0));
   }
 }
 console.log('OK pickup turns',tested);
