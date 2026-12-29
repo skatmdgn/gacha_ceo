@@ -149,7 +149,7 @@
           <div class="mini"><b>시장 포화도</b><span id="marketSat"></span></div>
         </div>
         <div class="rules">낮은 SSR은 단기 매출을 높이지만 유저가 빠지고, 높은 SSR은 유저를 키우지만 객단가가 낮아집니다. 양수 유저 증가는 500만 시장 한계에 가까울수록 감소합니다.</div>
-        <div class="rules"><span class="warn">SSR 확률 변경은 조작 의심을 살 수 있습니다.</span> 의심이 쌓이면 정부 경고를 받습니다.</div>
+        <div class="rules"><span class="warn">큰 폭으로 SSR 확률 변경은 조작 의심을 살 수 있습니다.</span> 의심이 쌓이면 정부 경고를 받습니다.</div>
         <div class="statusLine"><span class="pill" id="probabilityStatus" aria-live="polite"></span></div>
       </section>
 
@@ -197,7 +197,7 @@
         <div class="rules" id="flows"></div>
         <div class="rules" id="pickResults"></div>
         <h2 class="sectionTitle" style="margin-top:16px">누적 운영 상태</h2>
-        <div class="rules">현재 점수는 100점 기준입니다. 예상 변화는 적발 여부에 따라 달라질 수 있습니다.</div>
+        <div class="rules">현재 점수 → 예상 점수 (변화량) · 100점 기준입니다. 예상 변화는 적발 여부에 따라 달라질 수 있습니다.</div>
         <div id="meters"></div>
         <details class="rules"><summary>유저 이동과 운영 상태 규칙</summary>
         매 턴 기존 유저는 한 단계씩 과금 수준을 바꿀 수 있습니다. 가챠·과금·밸런스 논란은 고액 결제자 이탈에 더 큰 영향을 줍니다.<br>
@@ -458,11 +458,10 @@
     const size=Math.abs(v);
     return (size<=small?'소폭 ':size>=large?'대폭 ':'')+(v>0?'증가':'감소');
   }
+  const signed=n=>(n>0?"+":"")+n;
   const describe=d=>Object.entries(d).filter(([,v])=>v)
-    .map(([k,v])=>stats[k][0]+' '+trend(v,3,10)).join(' · ');
+    .map(([k,v])=>stats[k][0]+' '+signed(v)).join(' · ');
   const share=v=>v===0?'없음':v<.15?'낮음':v<.45?'보통':v<.8?'높음':'매우 높음';
-  const grade=v=>v<70?'보통':v<85?'우수':v<95?'탁월':'최상';
-  const activity=v=>v===0?'없음':v<15?'적음':v<60?'보통':'많음';
   function projectOps(caught=0){
     const s=state.ops, e=state.issues[0], rate=state.ssr;
     const delta={trust:0,buzz:-2,fatigue:-2,load:-3,debt:s.load>=60?5:-1,risk:-2};
@@ -526,7 +525,7 @@
     $("meters").innerHTML=keys.map(k=>{
       const [label,,hint,positive]=stats[k],v=state.ops[k],diff=forecast[k]-v;
       const color=(positive?v:100-v)>=60?'good':(positive?v:100-v)<35?'bad':'warn';
-      return `<div class="meter"><strong>${label}</strong> <b class="${color}">${v}</b> ${diff?'· '+trend(diff,3,10):''}
+      return `<div class="meter"><strong>${label}</strong> <b class="${color}">${v}</b> ${diff?'→ '+forecast[k]+' ('+signed(diff)+')':''}
         <div class="progress"><div class="${color}" style="background:currentColor;width:${v}%"></div></div>
         <small>${hint}</small></div>`;
     }).join('');
@@ -700,7 +699,7 @@
     if(b){
       const title=cards.map(c=>c.name).join(' + ');
       z.last={title,ids:b.ids,paid,free,awards,creep:b.creep,limited:b.limited,turn:state.turn};
-      log('픽업 '+title,'유료 뽑기 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+activity(x)).join(' / '),'good');
+      log('픽업 '+title,'유료 뽑기 평균 · '+paid.slice(1).map((x,i)=>tiers[i+1].name+' '+x.toFixed(1)+'회').join(' / '),'good');
       if(closing){
         cards.forEach(c=>c.last=state.turn);
         z.live=null;
@@ -748,18 +747,18 @@
     select('edition',list(['일반 · 4억','한정 · 7억','기념 · 12억']),locked||!b?.ids.some(i=>!z.roster[i].last));
     select('rule',list(['200회 공유 교환','330회 개별 보장']),locked||!b);
     const work=z.project||dev;
-    const info=c=>`${c.name} · ${c.role}　전투 ${grade(c.power)} / 외형 ${grade(c.art)} / 서사 ${grade(c.story)}`;
-    $('devInfo').textContent=work?info(z.roster[work.id])+' · '+directions[work.focus][0]+' · '+work.due+'턴 완성'+(work.tease?' · 선공개 중':''):
+    const info=c=>`${c.name} · ${c.role}　전투 ${c.power} / 외형 ${c.art} / 서사 ${c.story}`;
+    $('devInfo').textContent=work?info(z.roster[work.id])+' · '+directions[work.focus][0]+' +15 · '+work.due+'턴 완성'+(work.tease?' · 선공개 중':''):
       p.dev>=0?'남은 기간이 부족해 착수하지 않습니다.':'완성 캐릭터 '+ready.length+'명 · 개발팀이 지치면 개발이 늦어집니다';
     $('pickInfo').innerHTML=b?`<strong>${b.ids.map((id,k)=>z.roster[id].name+' ['+editions[b.type[k]]+']').join(' + ')}</strong>
       <br>${b.start}~${Math.min(b.start+1,MAX_TURNS)}턴 · ${b.rule?'개별 330회':'공유 200회'}
       ${b.ids.map(id=>'<br>'+info(z.roster[id])).join('')}
       ${b.power>z.peak+8?'<br>성능 격차 경고 · 신뢰 하락 및 밸런스 논란 증가':''}`:'픽업 공백기 · 무료권을 비축합니다.';
     $('pickCost').textContent='이번 턴 개발·출시비 '+cost+'억'+(describe(delta)?' · '+describe(delta):'');
-    $('pickStock').textContent='계층별 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+activity(sum(g.map(v=>v.tickets))/g.length)+' / '+activity(sum(g.map(v=>v.points))/g.length)).join(' · ');
+    $('pickStock').textContent='계층별 평균 무료권 / 공유 점수 · '+z.samples.map((g,i)=>tiers[i].name+' '+Math.round(sum(g.map(v=>v.tickets))/g.length)+' / '+Math.round(sum(g.map(v=>v.points))/g.length)).join(' · ');
     const last=z.last;
     $('pickResults').innerHTML=last?`<strong>${last.turn}턴 · ${last.title}</strong>
-      <table><thead><tr><th>계층</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${activity(last.free[i])}</td><td>${activity(last.paid[i])}</td><td>${share(last.awards[i]/(i===3?6:1)/last.ids.length)}</td></tr>`).join('')}</tbody></table>`:'첫 픽업 결산 후 계층별 결과가 표시됩니다.';
+      <table><thead><tr><th>평균 횟수</th><th>무료</th><th>유료</th><th>획득</th></tr></thead><tbody>${tiers.map((t,i)=>`<tr><th>${t.name}</th><td>${last.free[i].toFixed(1)}</td><td>${last.paid[i].toFixed(1)}</td><td>${last.awards[i].toFixed(2)}</td></tr>`).join('')}</tbody></table>`:'첫 픽업 결산 후 계층별 결과가 표시됩니다.';
     $('pickArchive').innerHTML=z.roster.filter(c=>c.ready).map(c=>`<p>${info(c)}<br>${z.live?.ids.includes(c.id)?'진행 중':c.last?'복각 '+(c.last+4)+'턴부터':'출시 대기'} · 보유율 ${c.owned.map(share).join(' / ')}</p>`).join('');
   }
 
